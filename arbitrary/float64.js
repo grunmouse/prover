@@ -7,7 +7,16 @@ const convert = require('../convert/index.js');
 const FloatArbitrary = ArbitraryBase.extend(
 	'FloatArbitrary',
 	{
-		defaultConfig:[]
+		defaultConfig:[],
+		extend:function(opendown, openup){
+			return this._super(
+				{}, 
+				{
+					opendown:opendown,
+					openup:openup
+				}
+			);
+		}
 	},
 	{
 		setup:convert.ensureFloatArgs,
@@ -31,26 +40,27 @@ const FloatArbitrary = ArbitraryBase.extend(
 			this.maxIndex = maxIndex;
 			
 			this._super(maxIndex - minIndex);
-		}
+		},
 		
 		_convert:function(raw){
-			let index = raw - this.min;
+			let index = raw + this.minIndex;
 			return float64.fromIndex(index);
 		}
 		
 	}
 );
 
-const O_O = SimpleFloatArbBase.extend({opendown:true, openup:true}, {});
-const O_I = SimpleFloatArbBase.extend({opendown:true}, {});
-const I_I = SimpleFloatArbBase;
-const I_O = SimpleFloatArbBase.extend({openup:true}, {});
+const O_O = FloatArbitrary.extend({opendown:true, openup:true}, {});
+const O_I = FloatArbitrary.extend({opendown:true}, {});
+const I_I = FloatArbitrary;
+const I_O = FloatArbitrary.extend({openup:true}, {});
 
 const finite = O_O(Infinity, -Infinity);
-const full = I_I(Infinity, -Infinity);
+const withInfinity = I_I(Infinity, -Infinity);
 
 module.exports = {
-	
+	finite,
+	withInfinity,
 	'float':I_O,
 	i_i:I_I,
 	i_o:I_O,

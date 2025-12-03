@@ -1,4 +1,4 @@
-const {wrapFuncForProps} = require('./checker.js');
+const {wrapFuncForProps} = require('./check.js');
 
 const propertyMocha = wrapFuncForProps(function(name, checker){
 	it(name, function(){
