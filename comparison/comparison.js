@@ -180,6 +180,9 @@ comparators
 
 
 function text(a, b){
+	if(a === b){
+		return strict(a, b);
+	}
 	let diff = textDiff(a, b);
 	let status = arrayStatus(diff);
 	
@@ -193,6 +196,9 @@ function array(itemCompare, diffMethod){
 	diffMethod = diffMethod || arrayDiff;
 	let fun = function diff_array(a, b){
 		let diff = diffMethod(a, b, itemCompare);
+		if(typeof diff === 'undefined'){
+			throw new TypeError('Не подходящий метод сравнения');
+		}
 		let status = arrayStatus(diff);
 		
 		return new CompareStatus(status, diff);

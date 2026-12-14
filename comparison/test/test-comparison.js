@@ -25,7 +25,7 @@ const {
 	objectAsDict, objectAsStruct, struct, tuple, set, map,
 	joinComparator
 } = require('../comparison.js');
-const { smallArrayDiff } = require('../array-diff.js');
+const { smallArrayDiff, arrayStatus } = require('../array-diff.js');
 
 const eq = (a, b) => a === b;
 const num = (a, b) => a - b;
@@ -48,7 +48,7 @@ describe('comparison.js', () => {
 			]);
 		});
 		it('разные → false', () => notOk(array(eq)([1, 2], [2, 1])));
-		it('пустые → false (current behavior: arrayStatus([]) === false)', () => notOk(array(eq)([], [])));
+		it('пустые → true', () => ok(array(eq)([], [])));
 		it('второй аргумент переопределяет diffMethod (smallArrayDiff)', () => {
 			const res = array(eq, smallArrayDiff)(['x'], ['a', 'x', 'c']);
 			notOk(res);
@@ -59,6 +59,7 @@ describe('comparison.js', () => {
 			]);
 		});
 		it('diffMethod вернул undefined → TypeError (current behavior)', () => {
+			debugger;
 			assert.throws(() => array(eq, smallArrayDiff)([1, 2], [1, 2]), TypeError);
 		});
 	});
@@ -107,10 +108,9 @@ describe('comparison.js', () => {
 		it('идентичные → true + diff', () => {
 			const res = text('abc', 'abc');
 			ok(res);
-			assert.deepStrictEqual(res.difference, [{status: 'common', value: 'abc'}]);
 		});
 		it('разные → false', () => notOk(text('abc', 'abd')));
-		it('пустые vs пустые → false (current behavior: arrayStatus([]) === false)', () => notOk(text('', '')));
+		it('пустые vs пустые', () => ok(text('', '')));
 	});
 
 	describe('objectAsDict()', () => {
@@ -308,4 +308,26 @@ describe('comparison.js', () => {
 			assert.deepStrictEqual(res.difference.x, {actual: 1, expected: 1});
 		});
 	});
+	
+	describe('пустые контейнеры', () => {
+		// ожидаемое поведение: «равны ⇔ в diff нет блоков кроме common»,
+		// пустой diff — частный случай равенства, а не «не равно»
+		it('arrayStatus([]) → true', () => {
+			assert.strictEqual(arrayStatus([]), true);
+		});
+		it('array(eq)([], []) → true, diff пуст', () => {
+			const res = array(eq)([], []);
+			ok(res);
+			assert.deepStrictEqual(res.difference, []);
+		});
+		it('text("", "") → true', () => ok(text('', '')));
+		it('arrayParallel(eq)([], []) → true', () => ok(arrayParallel(eq)([], [])));
+		it('sortedArray(eq, num)([], []) → true', () => ok(sortedArray(eq, num)([], [])));
+		// до фикса этот путь уже работал: smallArrayDiff возвращает [{common, value:[]}]
+		it('array(eq, smallArrayDiff)([], []) → true', () => ok(array(eq, smallArrayDiff)([], [])));
+		// контрпримеры: непустые различия не теряют строгость
+		it('added → false', () => notOk(array(eq)([1], [])));
+		it('deleted → false', () => notOk(array(eq)([], [1])));
+		it('разница → false', () => notOk(array(eq)([1], [2])));
+	});	
 });

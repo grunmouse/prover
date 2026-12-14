@@ -173,7 +173,7 @@ describe('array-diff.js', () => {
 		it('один common-блок → true', () => {
 			assert.strictEqual(arrayStatus([{status: 'common', value: [1]}]), true);
 		});
-		it('пустой diff → false (current behavior)', () => assert.strictEqual(arrayStatus([]), false));
+		it('пустой diff → true', () => assert.strictEqual(arrayStatus([]), true));
 		it('не-common блок → false', () => {
 			assert.strictEqual(arrayStatus([
 				{status: 'common', value: [1]}, {status: 'added', value: [2]}
@@ -183,9 +183,6 @@ describe('array-diff.js', () => {
 			assert.strictEqual(arrayStatus([
 				{status: 'common', value: [1]}, {status: 'common', value: [2]}
 			]), false);
-		});
-		it('undefined → TypeError (current behavior)', () => {
-			assert.throws(() => arrayStatus(undefined), TypeError);
 		});
 	});
 

@@ -39,13 +39,10 @@ describe('compare-status.js', () => {
 			x: {actual: 1, expected: 1}, y: {actual: 2, expected: 2}
 		});
 	});
-	// current behavior: статус копится через "+value" и становится числом 1,
-	// а valueOf сравнивает строго с true/'equal' — склеенный компаратор
-	// «всё совпало» всё равно сообщает «не равно»
-	it('join: всё равно → status === 1, valueOf() === false (current behavior)', () => {
+	it('join: всё равно → status === 1, valueOf() === true', () => {
 		const res = CompareStatus.join([['x', strict(1, 1)], ['y', strict(2, 2)]]);
-		assert.strictEqual(res.status, 1);
-		assert(!res.valueOf());
+		assert.strictEqual(res.status, true);
+		assert(res.valueOf());
 	});
 	it('join: одно не равно → status === false', () => {
 		const res = CompareStatus.join([['x', strict(1, 1)], ['y', strict(2, 3)]]);

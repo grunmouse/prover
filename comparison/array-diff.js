@@ -300,7 +300,7 @@ function notIsIndex(over, min=0){
 }
 
 function arrayStatus(diff){
-	return diff.length === 1 && diff[0].status === 'common';
+	return diff && (diff.length === 0 || diff.length === 1 && diff[0].status === 'common');
 }
 
 function sortedDiffMethod(itemSorter){
