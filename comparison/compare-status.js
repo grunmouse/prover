@@ -17,7 +17,7 @@ function joinStatus(entries, into){
 		status = status && (+value);
 	}
 	
-	return new CompareStatus(status, into);
+	return new CompareStatus(!!status, into);
 }
 
 CompareStatus.join = joinStatus;

@@ -23,7 +23,9 @@ const {
 	strict,
 	ignore,
 	approxNumber
-} = require('./cmp-primitive.js');
+} = require('./cmp-primitives.js');
+
+const CompareStatus = require('./compare-status.js');
 
 /*
 support
@@ -52,7 +54,7 @@ function propsByKeys(a, b, aKey, bKey, itemCompare){
 	}
 
 	return new CompareStatus(
-		status,
+		!!status,
 		{
 			added: citeObject(a, added),
 			deleted: citeObject(b, deleted),
@@ -83,7 +85,7 @@ function mapItemsByKeys(a, b, aKey, bKey, itemCompare){
 	}
 
 	return new CompareStatus(
-		status,
+		!!status,
 		{
 			added: citeMap(a, added),
 			deleted: citeMap(b, deleted),
@@ -131,18 +133,36 @@ function joinComparator(entries, Into, argtype){
 		return entries[0][1];
 	}
 	
-	const fun = function(a, b){
+	/*const fun = function(a, b){
 		let status = true;
 		let diff = !!Into ? new Into() : {};
 		
 		for(let [key, comparator] of entries){
-			let value = comparator(a, b);
-			diff[key] = value.difference;
-			status = status && (+value);
+			let cmp = comparator(a, b);
+			let commonValue;
+			if(cmp === true){
+				commonValue = a;
+			}
+			else if(cmp === false){
+				commonValue = {actual: a, expected: b};
+			}
+			else{
+				commonValue = cmp.difference; 
+			}
+			
+			diff[key] = commonValue;
+			status = status && (+cmp);
 		}
 		
-		return new CompareStatus(status, diff);
-	}	
+		return new CompareStatus(!!status, diff);
+	}	*/
+	
+	const fun = function(a, b){
+		return CompareStatus.join(
+			entries.map(([key, comparator]) => [key, comparator(a, b)]),
+			!!Into ? new Into() : {}
+		);
+	};	
 	
 	fun.argtype = argtype;
 	
@@ -160,7 +180,7 @@ comparators
 
 
 function text(a, b){
-	let diff = textDiff(a, b, itemCompare);
+	let diff = textDiff(a, b);
 	let status = arrayStatus(diff);
 	
 	return new CompareStatus(status, diff);
@@ -354,7 +374,7 @@ function cmpMap(itemCompare){
 function cmpSet(a, b){
 	let diff = setDiff(a, b);
 	
-	let status = (added.size === 0) && (deleted.size === 0);
+	let status = (diff.added.size === 0) && (diff.deleted.size === 0);
 	
 	return new CompareStatus(status, diff);
 }
@@ -383,6 +403,9 @@ function propExtWrapper(base, extConfig){
 }
 
 function map(itemCompare, extConfig){
+	if(!extConfig){
+		return cmpMap(itemCompare);
+	}
 	return propExtWrapper(['map', cmpMap(itemCompare)], extConfig);
 }
 

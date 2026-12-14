@@ -18,18 +18,19 @@ function smallArrayDiff(a, b, itemCompare){
 	
 	function findOne(longed, one, compare, status){
 		let index=0, len = longed.length;
+		
 		for(;index<len;++index){
-			let cmp = compare(longed[index], one);
+			let cmp = compare(longed[index], one[0]);
 			if(+cmp){
-				if(cmp === true) cmp = one;
+				let commonValue = cmp === true ? one[0] : cmp.difference;
 				let prev = longed.slice(0, index);
 				let post = longed.slice(index+1);
 				let result = [];
 				if(prev.length){
 					result.push({status, value:prev});
 				}
-				result.push({status:'common', value:[cmp]});
-				if(prev.length){
+				result.push({status:'common', value:[commonValue]});
+				if(post.length){
 					result.push({status, value:post});
 				}
 				
@@ -42,8 +43,8 @@ function smallArrayDiff(a, b, itemCompare){
 		if(b.length === 1){
 			let cmp = itemCompare(a[0], b[0]);
 			if(+cmp){
-				if(cmp === true) cmp = a[0];
-				return [{status:'common', value:[cmp]}];
+				let commonValue = cmp === true ? a[0] : cmp.difference;
+				return [{status:'common', value:[commonValue]}];
 			}
 			else{
 				return [
@@ -97,7 +98,7 @@ function sortedArrayDiff(a, b, itemCompare, itemSorter){
 	function addTail(source, index, len, status){
 		if(index<len){
 			let part = source.slice(index)
-			if(current.status === status){
+			if(current && current.status === status){
 				current.value = current.value.concat(part);
 			}
 			else{
@@ -110,7 +111,7 @@ function sortedArrayDiff(a, b, itemCompare, itemSorter){
 	while(i<m && j<n){
 		let order = itemSorter(a[i], b[j]);
 		if(order === 0){
-			append2('unsorted', a[i], b[i]);
+			append2('unsorted', a[i], b[j]);
 			++i;
 			++j;
 		}
@@ -149,13 +150,14 @@ function arrayDiff(a, b, itemCompare){
 			let cmp = itemCompare(a[i], b[j]);
 			if(+cmp){
 				let substr = previous[j-1];
-				if(cmp === true) cmp = b[j];
+				let commonValue = cmp === true ? b[j] : cmp.difference;
+				
 				if(substr){
 					substr.length++;
-					substr.result.push(cmp);
+					substr.result.push(commonValue);
 				}
 				else{
-					substr = {i, j, length: 1, result:[cmp]};
+					substr = {i, j, length: 1, result:[commonValue]};
 					substrings.push(substr);
 				}
 				current[j] = substr;
@@ -203,25 +205,26 @@ function arrayDiff(a, b, itemCompare){
 		});
 
 		//Усекаем пересекаемые
-		substrings.forEach((item)=>{
-			if(item.i < selected.i && item.k >= selected.i || item.j<selected.j && item.j >= selected.j){
-				let c = Math.max(item.k - selected.i, item.l - selected.j)+1;
+		substrings = substrings.filter((item)=>{
+			if(item.i < selected.i && item.k >= selected.i || item.j<selected.j && item.l >= selected.j){
+				let c = Math.max(item.k - selected.i, item.l - selected.j) + 1;
 				item.length -= c;
 				item.k -= c;
 				item.l -= c;
 			}
 			if(item.k > selected.k && item.i <= selected.k || item.l > selected.l && item.j <= selected.l){
-				let c = Math.max(selected.k - item.i, selected.l - item.j)+1;
+				let c = Math.max(selected.k - item.i, selected.l - item.j) + 1;
 				item.length -= c;
 				item.i += c;
 				item.j += c;
 			}
+			return item.length > 0;
 		});
 	}
 	
 	
 	fixed.sort((a, b)=>(a.i - b.i));
-	fixed[-1] = {k:-1, l:-1, lenght:0};
+	fixed[-1] = {k:-1, l:-1, length:0};
 	fixed.push({i:a.length, j:b.length, length:0});
 	
 	let diff = [];
@@ -259,7 +262,17 @@ function arrayParallelDiff(a, b, itemCompare){
 			current = {status: +cmp ? 'common' : 'difference', value : []};
 			result.push(current);
 		}
-		current.value.push(cmp);
+		let commonValue;
+		if(cmp === true){
+			commonValue = a[i];
+		}
+		else if(cmp === false){
+			commonValue = {actual:a[i], expected:b[i]};
+		}
+		else{
+			commonValue = cmp.difference;
+		}
+		current.value.push(commonValue);
 	}
 	
 	if(a.length > len){

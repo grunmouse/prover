@@ -65,14 +65,14 @@ function textDiff(a, b){
 
 		//Усекаем пересекаемые
 		substrings.forEach((item)=>{
-			if(item.i < selected.i && item.k >= selected.i || item.j<selected.j && item.j >= selected.j){
-				let c = Math.max(item.k - selected.i, item.l - selected.j)+1;
+			if(item.i < selected.i && item.k >= selected.i || item.j<selected.j && item.l >= selected.j){
+				let c = Math.max(item.k - selected.i, item.l - selected.j) + 1;
 				item.length -= c;
 				item.k -= c;
 				item.l -= c;
 			}
 			if(item.k > selected.k && item.i <= selected.k || item.l > selected.l && item.j <= selected.l){
-				let c = Math.max(selected.k - item.i, selected.l - item.j)+1;
+				let c = Math.max(selected.k - item.i, selected.l - item.j) + 1;
 				item.length -= c;
 				item.i += c;
 				item.j += c;
@@ -82,7 +82,7 @@ function textDiff(a, b){
 	
 	
 	fixed.sort((a, b)=>(a.i - b.i));
-	fixed[-1] = {k:-1, l:-1, lenght:0};
+	fixed[-1] = {k:-1, l:-1, length:0};
 	fixed.push({i:a.length, j:b.length, length:0});
 	
 	let diff = [];
@@ -107,7 +107,7 @@ function textDiff(a, b){
 	return diff;
 }
 
-function stringParallelDiff(a, b, itemCompare){
+function stringParallelDiff(a, b){
 	a = [...a];
 	b = [...b];
 	let len = Math.min(a.length, b.length);
