@@ -1,25 +1,49 @@
 class CompareStatus{
 	constructor(status, difference){
-		this.status = status;
+		this.status = !!status;
 		this.difference = difference;
 	}
 	
 	valueOf(){
-		return this.status === true || this.status === 'equal';
+		return this.status;
 	}
+	
+	static unwrap(cmp){
+		if(cmp instanceof this){
+			return cmp.difference;
+		}
+		else{
+			throw new TypeError('Argument is not CompareStatus');
+		}
+	}
+	
 }
 
-function joinStatus(entries, into){
+function commonStatus(entries, makeJoin){
 	let status = true;
-	into = into || {};
+	let difference = [];
 	for(let [key, value] of entries){
-		into[key] = value.difference;
+		difference.push([key, CompareStatus.unwrap(value)]);
 		status = status && (+value);
 	}
 	
-	return new CompareStatus(!!status, into);
+	if(makeJoin){
+		difference = makeJoin(difference);
+	}
+	
+	return new CompareStatus(status, difference);
 }
 
-CompareStatus.join = joinStatus;
+CompareStatus.join = function(entries, into){
+	return commonStatus(entries, (pairs)=>{
+		let result = into || {};
+		for(let [key, difference] of pairs){
+			result[key] = difference;
+		}
+		return result;
+	});
+};
+
+CompareStatus.commonStatus = commonStatus;
 
 module.exports = CompareStatus;

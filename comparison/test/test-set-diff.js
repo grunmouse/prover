@@ -1,31 +1,7 @@
 'use strict';
-
-/**
- * Характеризационные тесты: фиксируют ПОВЕДЕНИЕ КАК ЕСТЬ.
- * Спорные места помечены "// current behavior:" — чинить будем позже.
- * Запуск: npx mocha comparison.test.js (файл лежит рядом с модулями)
- */
-
 const assert = require('assert');
 
-const CompareStatus = require('../compare-status.js');
-const { strict, ignore, approxNumber } = require('../cmp-primitives.js');
 const { setDiff } = require('../set-diff.js');
-const { textDiff, stringParallelDiff } = require('../text-diff.js');
-const {
-	arrayDiff, smallArrayDiff, sortedArrayDiff, arrayParallelDiff,
-	isIndex, notIsIndex, arrayStatus, sortedDiffMethod
-} = require('../array-diff.js');
-const {
-	array, arrayParallel, sortedArray, text,
-	objectAsDict, objectAsStruct, struct, tuple, set, map,
-	joinComparator
-} = require('../comparison.js');
-
-const eq = (a, b) => a === b;
-const num = (a, b) => a - b;
-const ok = r => assert.strictEqual(+r, 1);
-const notOk = r => assert.strictEqual(+r, 0);
 
 describe('set-diff.js', () => {
 	it('разбиение на added/deleted/common', () => {

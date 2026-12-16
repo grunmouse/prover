@@ -1,333 +1,428 @@
 'use strict';
 
-/**
- * Характеризационные тесты модуля comparison.js.
- *
- * Контракт, сложившийся после правок:
- *   - компараторы внутри joinComparator/struct/tuple возвращают CompareStatus,
- *     diff собирается через CompareStatus.join: в diff идёт cmp.difference,
- *     статус копится числом и нормализуется через !!;
- *   - булевы компараторы (eq) — запасной тракт: в join-пути дают undefined в diff,
- *     в propsByKeys/diffStruct — сырые булевы.
- *
- * Остаточные особенности (чинить будем позже) помечены "// current behavior:".
- *
- * Файл лежит в подкаталоге рядом с модулями; запуск:
- *   npx mocha <подкаталог>/test-comparison.js
- */
-
 const assert = require('assert');
 
-const CompareStatus = require('../compare-status.js');
-const { strict } = require('../cmp-primitives.js');
 const {
-	array, arrayParallel, sortedArray, text,
-	objectAsDict, objectAsStruct, struct, tuple, set, map,
+	strict, ignore, approxNumber, byFunction,
+
+	arrayDiff, sortedArrayDiff, arrayParallelDiff,
+
+	text, stringParallel,
+
+	array, arrayParallel, sortedArray, tuple,
+
+	object, struct,
+
+	map,
+
+	set,
+
 	joinComparator
 } = require('../comparison.js');
-const { smallArrayDiff, arrayStatus } = require('../array-diff.js');
 
-const eq = (a, b) => a === b;
-const num = (a, b) => a - b;
-const ok = r => assert.strictEqual(+r, 1);
-const notOk = r => assert.strictEqual(+r, 0);
-const field = (key, cmp) => (a, b) => cmp(a[key], b[key]);
+// +result — статус через valueOf CompareStatus
+const ok   = (result, msg) => assert.ok(  +result, msg || 'ожидался успех сравнения');
+const bad  = (result, msg) => assert.ok( !+result, msg || 'ожидался провал сравнения');
+const stat = (blocks) => blocks.map((block) => block.status);
 
-describe('comparison.js', () => {
-	describe('array()', () => {
-		it('argtype "array"', () => assert.strictEqual(array(eq).argtype, 'array'));
-		it('идентичные → true, diff — один common-блок', () => {
-			const res = array(eq)([1, 2], [1, 2]);
-			assert.ok(res instanceof CompareStatus);
-			ok(res);
-			assert.deepStrictEqual(res.difference, [{status: 'common', value: [1, 2]}]);
+describe('comparison.js', function(){
+
+	describe('экспорт и argtype', function(){
+		it('экспортирует все объявленные функции', function(){
+			for(const name of [
+				'strict','ignore','approxNumber','byFunction',
+				'arrayDiff','sortedArrayDiff','arrayParallelDiff',
+				'text','stringParallel',
+				'array','arrayParallel','sortedArray','tuple',
+				'object','struct','map','set','joinComparator'
+			]){
+				assert.strictEqual(typeof require('../comparison.js')[name], 'function', name);
+			}
 		});
-		it('компаратор-CompareStatus: в common идёт cmp.difference (current behavior)', () => {
-			assert.deepStrictEqual(array(strict)([1], [1]).difference, [
-				{status: 'common', value: [{actual: 1, expected: 1}]}
+
+		it('argtype у всех боевых компараторов выставлен', function(){
+			assert.strictEqual(text.argtype, 'string');
+			assert.strictEqual(stringParallel.argtype, 'string');
+			assert.strictEqual(array(strict).argtype, 'array');
+			assert.strictEqual(arrayParallel(strict).argtype, 'array');
+			assert.strictEqual(sortedArray(strict, (a, b)=>a - b).argtype, 'array');
+			assert.strictEqual(tuple([]).argtype, 'array');
+			assert.strictEqual(object(strict).argtype, 'object');
+			assert.strictEqual(struct({}).argtype, 'object');
+			assert.strictEqual(map(strict).argtype, 'Map');
+			assert.strictEqual(set.argtype, 'Set');
+		});
+	});
+
+	describe('text', function(){
+		it('равные строки - успех (fast-path через strict)', function(){
+			ok(text('abc', 'abc'));
+		});
+
+		it('замена символа: точные блоки diff', function(){
+			const r = text('abc', 'axc');
+			bad(r);
+			assert.deepStrictEqual(r.difference, [
+				{status:'common', value:'a'},
+				{status:'deleted', value:'x'},
+				{status:'added', value:'b'},
+				{status:'common', value:'c'}
 			]);
 		});
-		it('разные → false', () => notOk(array(eq)([1, 2], [2, 1])));
-		it('пустые → true', () => ok(array(eq)([], [])));
-		it('второй аргумент переопределяет diffMethod (smallArrayDiff)', () => {
-			const res = array(eq, smallArrayDiff)(['x'], ['a', 'x', 'c']);
-			notOk(res);
-			assert.deepStrictEqual(res.difference, [
-				{status: 'deleted', value: ['a']},
-				{status: 'common', value: ['x']},
-				{status: 'deleted', value: ['c']}
+
+		it('перестановка символов: блоки добавления и удаления', function(){
+			const r = text('acb', 'abc');
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','added','common','deleted']);
+		});
+
+		it('пустая строка против непустой', function(){
+			const r = text('', 'ab');
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['deleted']);
+			assert.strictEqual(r.difference[0].value, 'ab');
+		});
+	});
+
+	describe('stringParallel', function(){
+		it('равные строки - успех', function(){
+			ok(stringParallel('abc', 'abc'));
+		});
+
+		it('различие в середине: блок difference с actual/expected', function(){
+			const r = stringParallel('axcd', 'abcd');
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','difference','common']);
+			assert.strictEqual(r.difference[1].actual, 'x');
+			assert.strictEqual(r.difference[1].expected, 'b');
+		});
+
+		it('разная длина: хвост deleted', function(){
+			const r = stringParallel('ab', 'abc');
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','deleted']);
+		});
+
+		it('разная длина в другую сторону: хвост added', function(){
+			const r = stringParallel('abc', 'ab');
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','added']);
+		});
+	});
+
+	describe('array - базовый компаратор', function(){
+		it('равные массивы: один common-блок, успех', function(){
+			const r = array(strict)([1, 2, 3], [1, 2, 3]);
+			ok(r);
+			assert.deepStrictEqual(stat(r.difference), ['common']);
+		});
+
+		it('LCS: элемент вставлен в середину', function(){
+			const r = array(strict)([1, 2, 3, 4], [1, 3, 4]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','added','common']);
+			assert.deepStrictEqual(r.difference[1].value, [2]);
+		});
+
+		it('LCS: элемент удалён', function(){
+			const r = array(strict)([1, 3], [1, 2, 3]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','deleted','common']);
+			assert.deepStrictEqual(r.difference[1].value, [2]);
+		});
+
+		it('fast-path: один элемент ищется в длинном массиве', function(){
+			const r = array(strict)([5], [1, 5, 2]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['deleted','common','deleted']);
+			assert.deepStrictEqual(r.difference[1].value, [5]);
+		});
+
+		it('fast-path: одиночные несовпадающие элементы', function(){
+			const r = array(strict)([1], [2]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['deleted','added']);
+		});
+
+		it('itemCompare можно передать через byFunction', function(){
+			const cmp = array(byFunction((a, b)=>a.id === b.id));
+			ok(cmp([{id:1}], [{id:1}]));
+			bad(cmp([{id:1}], [{id:2}]));
+		});
+
+		it('diffMethod, вернувший undefined, даёт TypeError', function(){
+			assert.throws(() => array(strict, () => undefined)([1], [1]), TypeError);
+		});
+	});
+
+	describe('array - builder (struct/ext)', function(){
+		it('база без модификаторов: payload - массив блоков (shortcut)', function(){
+			const r = array(strict)([1], [9]);
+			bad(r);
+			assert.ok(Array.isArray(r.difference), 'ожидался массив блоков');
+		});
+
+		it('struct: заявленные свойства уходят в блок struct', function(){
+			const a = [1, 2]; a.b = 1;
+			const b = [1, 2]; b.b = 2;
+			const r = array(strict).struct({b: strict})(a, b);
+			bad(r);
+			assert.ok('array' in r.difference, 'базовый блок должен быть в join');
+			assert.ok('struct' in r.difference, 'блок struct должен быть в join');
+			assert.strictEqual(r.difference.struct.b.actual, 1);
+			assert.strictEqual(r.difference.struct.b.expected, 2);
+		});
+
+		it('ext после struct: числовые индексы не сравниваются в ext повторно', function(){
+			const a = [1, 2]; a.x = 5;
+			const b = [9, 9]; b.x = 5;
+			const r = array(strict).struct({b: strict}).ext(strict)(a, b);
+			bad(r);
+			assert.ok('ext' in r.difference, 'блок ext должен быть в join');
+			assert.ok(!('0' in r.difference.ext.common),
+				'индексы не должны попадать в ext - их сравнивает база');
+		});
+
+		it('one-shot: struct нельзя вызвать повторно', function(){
+			const cmp = array(strict);
+			cmp.struct({});
+			assert.throws(() => cmp.struct({}), /повторно/);
+		});
+
+		it('one-shot: после extstruct и ext мертвы', function(){
+			const cmp = array(strict);
+			cmp.ext(strict);
+			assert.throws(() => cmp.struct({}), /после ext/);
+			assert.throws(() => cmp.ext(strict), /повторно/);
+		});
+	});
+
+	describe('arrayParallel', function(){
+		it('равные массивы - успех', function(){
+			ok(arrayParallel(strict)([1, 2, 3], [1, 2, 3]));
+		});
+
+		it('различие в середине: блок difference с парами', function(){
+			const r = arrayParallel(strict)([1, 2, 3], [1, 9, 3]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','difference','common']);
+			assert.strictEqual(r.difference[1].value[0].actual, 2);
+			assert.strictEqual(r.difference[1].value[0].expected, 9);
+		});
+
+		it('разная длина: хвост added', function(){
+			const r = arrayParallel(strict)([1, 2, 3, 4], [1, 9, 3]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['common','difference','common','added']);
+			assert.deepStrictEqual(r.difference[3].value, [4]);
+		});
+	});
+
+	describe('sortedArray', function(){
+		const num = (a, b)=>a - b;
+
+		it('слияние упорядоченных массивов', function(){
+			const r = sortedArray(strict, num)([1, 3, 5], [2, 3, 6]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['added','deleted','common','added','deleted']);
+		});
+
+		it('равные массивы - успех', function(){
+			const r = sortedArray(strict, num)([1, 2], [1, 2]);
+			ok(r);
+			assert.deepStrictEqual(stat(r.difference), ['common']);
+		});
+
+		it('группа с равными ключами сортировки разбирается через arrayDiff', function(){
+			const r = sortedArray(strict, ()=>0)([1, 2], [3, 4]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['deleted','added']);
+		});
+
+		it('itemSorter, вернувший не число, даёт TypeError', function(){
+			assert.throws(
+				() => sortedArray(strict, ()=>NaN)([1, 3], [2, 4]),
+				/не число/
+			);
+		});
+
+		it('fast-path на коротких массивах работает без сортера', function(){
+			const r = sortedArray(strict, num)([1], [2]);
+			bad(r);
+			assert.deepStrictEqual(stat(r.difference), ['deleted','added']);
+		});
+	});
+
+	describe('tuple', function(){
+		it('база: позиции сравниваются по индексам, payload - массив', function(){
+			const r = tuple([strict, strict])([1, 2], [1, 9]);
+			bad(r);
+			assert.ok(Array.isArray(r.difference), 'tuple даёт массив');
+			assert.strictEqual(r.difference[1].actual, 2);
+		});
+
+		it('равные - успех', function(){
+			const r = tuple([strict, strict])([1, 2], [1, 2]);
+			ok(r);
+			assert.ok(Array.isArray(r.difference));
+		});
+
+		it('tail: хвост после заявленных позиций уходит в свой блок', function(){
+			const r = tuple([strict]).tail(array(strict))([1, 2, 3], [1, 2, 4]);
+			bad(r);
+			assert.ok('tuple' in r.difference);
+			assert.ok('tail' in r.difference);
+			assert.deepStrictEqual(stat(r.difference.tail), ['common','deleted','added']);
+		});
+
+		it('ext после tail: индексы исключены из ext', function(){
+			const a = [1, 2, 3]; a.x = 'p';
+			const b = [1, 2, 4]; b.x = 'p';
+			const r = tuple([strict]).tail(array(strict)).ext(strict)(a, b);
+			bad(r);
+			assert.ok('ext' in r.difference);
+			assert.ok(!('0' in r.difference.ext.common),
+				'индексы не должны попадать в ext');
+		});
+
+		it('ext без struct: индексы всё равно исключены', function(){
+			const a = [1]; a.x = 5;
+			const b = [9]; b.x = 6;
+			const r = tuple([strict]).ext(strict)(a, b);
+			bad(r);
+			assert.ok(!('0' in r.difference.ext.common));
+			assert.strictEqual(r.difference.ext.common.x.actual, 5);
+		});
+
+		it('one-shot: повторный tail - ошибка', function(){
+			const cmp = tuple([strict]);
+			cmp.tail(array(strict));
+			assert.throws(() => cmp.tail(array(strict)), /повторно/);
+		});
+	});
+
+	describe('object', function(){
+		it('словарь: различие в значении попадает в common', function(){
+			const r = object(strict)({a: 1, b: 2}, {a: 1, b: 3});
+			bad(r);
+			assert.strictEqual(r.difference.common.b.actual, 2);
+			assert.strictEqual(Object.keys(r.difference.added).length, 0);
+			assert.strictEqual(Object.keys(r.difference.deleted).length, 0);
+		});
+
+		it('added - ключи из первого аргумента', function(){
+			const r = object(strict)({x: 1}, {});
+			bad(r);
+			assert.strictEqual(r.difference.added.x, 1);
+			assert.strictEqual(Object.keys(r.difference.deleted).length, 0);
+		});
+
+		it('deleted - ключи из второго аргумента', function(){
+			const r = object(strict)({}, {y: 2});
+			bad(r);
+			assert.strictEqual(r.difference.deleted.y, 2);
+		});
+
+		it('равные словари - успех', function(){
+			ok(object(strict)({a: 1}, {a: 1}));
+		});
+	});
+
+	describe('struct', function(){
+		it('база: payload плоский, ключ - имя поля (shortcut)', function(){
+			const r = struct({a: strict})({a: 1}, {a: 2});
+			bad(r);
+			assert.strictEqual(r.difference.a.actual, 1);
+			assert.ok(!('struct' in r.difference), 'без модификаторов обёртки быть не должно');
+		});
+
+		it('равные - успех', function(){
+			ok(struct({a: strict})({a: 1}, {a: 1}));
+		});
+
+		it('ext: заявленные поля исключены из ext', function(){
+			const r = struct({a: strict}).ext(strict)({a: 1, c: 3}, {a: 2, c: 4});
+			bad(r);
+			assert.ok('struct' in r.difference);
+			assert.ok('ext' in r.difference);
+			assert.strictEqual(r.difference.struct.a.actual, 1);
+			assert.strictEqual(r.difference.ext.common.c.actual, 3);
+			assert.ok(!('a' in r.difference.ext.common), 'a объявлена в struct');
+		});
+
+		it('one-shot: повторный ext - ошибка', function(){
+			const cmp = struct({a: strict});
+			cmp.ext(strict);
+			assert.throws(() => cmp.ext(strict), /повторно/);
+		});
+	});
+
+	describe('map', function(){
+		it('равные Map - успех', function(){
+			ok(map(strict)(new Map([['x', 1]]), new Map([['x', 1]])));
+		});
+
+		it('различие значения попадает в common', function(){
+			const r = map(strict)(new Map([['x', 1]]), new Map([['x', 2]]));
+			bad(r);
+			assert.strictEqual(r.difference.common.get('x').actual, 1);
+		});
+
+		it('added - ключи из первого аргумента', function(){
+			const r = map(strict)(new Map([['x', 1], ['y', 3]]), new Map([['x', 1]]));
+			bad(r);
+			assert.ok(r.difference.added instanceof Map);
+			assert.strictEqual(r.difference.added.get('y'), 3);
+		});
+
+		it('deleted - ключи из второго аргумента', function(){
+			const r = map(strict)(new Map(), new Map([['z', 2]]));
+			bad(r);
+			assert.ok(r.difference.deleted instanceof Map);
+			assert.strictEqual(r.difference.deleted.get('z'), 2);
+		});
+
+		it('struct: свойства Map сравниваются отдельно от элементов', function(){
+			const m1 = new Map([['x', 1]]); m1.meta = 5;
+			const m2 = new Map([['x', 1]]); m2.meta = 6;
+			const r = map(strict).struct({meta: strict})(m1, m2);
+			bad(r);
+			assert.ok('map' in r.difference, 'базовый блок должен быть под ключом map');
+			assert.strictEqual(r.difference.struct.meta.actual, 5);
+		});
+	});
+
+	describe('set', function(){
+		it('равные множества - успех', function(){
+			ok(set(new Set([1]), new Set([1])));
+		});
+
+		it('added - элементы первого аргумента, deleted - второго', function(){
+			const r = set(new Set([1, 2]), new Set([2, 3]));
+			bad(r);
+			assert.ok(r.difference.added.has(1));
+			assert.ok(r.difference.deleted.has(3));
+			assert.ok(r.difference.common.has(2));
+		});
+		// builder-методы set сознательно не тестируются: set - одиночка,
+		// вызов set.ext() мутирует общий экспорт для всех тестов в процессе
+	});
+
+	describe('joinComparator', function(){
+		it('склеивает готовые компараторы, каждый получает целые (a, b)', function(){
+			const cmp = joinComparator([
+				['head', struct({a: strict})],
+				['tail', struct({b: strict})]
 			]);
+			const r = cmp({a: 1, b: 2}, {a: 9, b: 2});
+			bad(r);
+			assert.strictEqual(r.difference.head.a.actual, 1);
+			ok(cmp({a: 1, b: 2}, {a: 1, b: 2}));
 		});
-		it('diffMethod вернул undefined → TypeError (current behavior)', () => {
-			debugger;
-			assert.throws(() => array(eq, smallArrayDiff)([1, 2], [1, 2]), TypeError);
+
+		it('argtype передаётся строкой-оверлоадом', function(){
+			assert.strictEqual(joinComparator([], 'object').argtype, 'object');
 		});
 	});
 
-	describe('arrayParallel()', () => {
-		it('argtype "array"', () => assert.strictEqual(arrayParallel(eq).argtype, 'array'));
-		it('идентичные → один common, в value — элементы a', () => {
-			assert.deepStrictEqual(arrayParallel(eq)([1, 2], [1, 2]).difference, [
-				{status: 'common', value: [1, 2]}
-			]);
-		});
-		it('позиционное различие → блок difference со строгой парой', () => {
-			assert.deepStrictEqual(arrayParallel(eq)([1, 2], [1, 3]).difference, [
-				{status: 'common', value: [1]},
-				{status: 'difference', value: [{actual: 2, expected: 3}]}
-			]);
-		});
-		it('хвост a → added, хвост b → deleted', () => {
-			assert.deepStrictEqual(arrayParallel(eq)([1, 2, 3], [1, 2]).difference, [
-				{status: 'common', value: [1, 2]},
-				{status: 'added', value: [3]}
-			]);
-			assert.deepStrictEqual(arrayParallel(eq)([1, 2], [1, 2, 3]).difference, [
-				{status: 'common', value: [1, 2]},
-				{status: 'deleted', value: [3]}
-			]);
-		});
-		it('компаратор-CompareStatus: в value идёт cmp.difference (current behavior)', () => {
-			assert.deepStrictEqual(arrayParallel(strict)([1], [1]).difference, [
-				{status: 'common', value: [{actual: 1, expected: 1}]}
-			]);
-		});
-	});
-
-	describe('sortedArray()', () => {
-		it('argtype "array"', () => assert.strictEqual(sortedArray(eq, num).argtype, 'array'));
-		it('идентичные → true', () => ok(sortedArray(eq, num)([1, 2], [1, 2])));
-		// current behavior: true возможен только при ровно одном common-блоке (arrayStatus)
-		it('отличие в одном элементе → false (current behavior)', () => {
-			notOk(sortedArray(eq, num)([1, 2, 5], [1, 3, 5]));
-		});
-	});
-
-	describe('text()', () => {
-		it('argtype "string"', () => assert.strictEqual(text.argtype, 'string'));
-		it('идентичные → true + diff', () => {
-			const res = text('abc', 'abc');
-			ok(res);
-		});
-		it('разные → false', () => notOk(text('abc', 'abd')));
-		it('пустые vs пустые', () => ok(text('', '')));
-	});
-
-	describe('objectAsDict()', () => {
-		const dict = objectAsDict(eq);
-		it('одинаковые ключи и значения → честный true (баг копления исправлен)', () => {
-			const res = dict({x: 1, y: 2}, {y: 2, x: 1});
-			ok(res);
-			assert.strictEqual(res.status, true);
-		});
-		it('в common — результат компаратора: у eq — true', () => {
-			assert.deepStrictEqual(dict({x: 1, y: 2}, {y: 2, x: 1}).difference, {
-				added: {}, deleted: {}, common: {x: true, y: true}
-			});
-		});
-		it('лишний ключ a → added со значением из a', () => {
-			const res = dict({x: 1, y: 2}, {y: 2});
-			notOk(res);
-			assert.deepStrictEqual(res.difference.added, {x: 1});
-			assert.deepStrictEqual(res.difference.deleted, {});
-			assert.deepStrictEqual(Object.keys(res.difference.common), ['y']);
-		});
-		it('лишний ключ b → deleted со значением из b', () => {
-			assert.deepStrictEqual(dict({x: 1}, {x: 1, y: 2}).difference.deleted, {y: 2});
-		});
-		it('разные значения → в поле false, статус false', () => {
-			const res = dict({x: 1}, {x: 2});
-			notOk(res);
-			assert.strictEqual(res.difference.common.x, false);
-		});
-		it('со strict в common — CompareStatus, статус честный', () => {
-			const res = objectAsDict(strict)({x: 1}, {x: 1});
-			ok(res);
-			assert.ok(res.difference.common.x instanceof CompareStatus);
-		});
-		it('пустые объекты → true', () => ok(dict({}, {})));
-	});
-
-	describe('objectAsStruct()', () => {
-		const scmp = objectAsStruct({x: strict, y: strict});
-		// current behavior: diffStruct копит статус числом (1), valueOf сравнивает строго —
-		// полное совпадение даёт false. Кандидат на фикс: !!status в diffStruct.
-		it('все поля равны → status 1 (число), valueOf() === false (current behavior)', () => {
-			const res = scmp({x: 1, y: 2}, {x: 1, y: 2});
-			assert.strictEqual(res.status, 1);
-			assert.strictEqual(res.valueOf(), false);
-		});
-		it('не совпало одно поле → status 0, в difference — сами компараторы', () => {
-			const res = scmp({x: 1, y: 2}, {x: 1, y: 3});
-			notOk(res);
-			assert.ok(res.difference.x instanceof CompareStatus);
-			assert.deepStrictEqual(res.difference.y.difference, {actual: 2, expected: 3});
-		});
-		it('отсутствующее поле → компаратор получает undefined', () => {
-			const res = scmp({x: 1}, {y: 1});
-			notOk(res);
-			assert.deepStrictEqual(res.difference.x.difference, {actual: 1, expected: undefined});
-		});
-	});
-
-	describe('struct()', () => {
-		it('один структурный экстент → passthrough: возвращается objectAsStruct', () => {
-			const cmp = struct({x: eq});
-			assert.strictEqual(typeof cmp, 'function');
-			assert.strictEqual(cmp.argtype, 'object');
-			// current behavior: внутри diffStruct статус копится числом → valueOf false
-			assert.strictEqual(cmp({x: 1}, {x: 1}).valueOf(), false);
-		});
-		it('функция-компаратор как ext → passthrough ext-обёртки, честный статус', () => {
-			const res = struct(undefined, strict)({x: 1, y: 2}, {y: 2, x: 1});
-			ok(res);
-			assert.strictEqual(res.status, true);
-		});
-		// current behavior: diffStruct копит статус числом (1), а +CompareStatus(1)
-		// даёт 0 через строгое valueOf — числовой статус отравляет весь join,
-		// хотя и структура, и ext совпали. Кандидат на фикс: !!status в diffStruct.
-		it('структура + ext (2 записи): join отравлен числовым статусом diffStruct (current behavior)', () => {
-			const res = struct({x: strict}, strict)({x: 1}, {x: 1});
-			notOk(res);
-			assert.deepStrictEqual(Object.keys(res.difference).sort(), ['ext', 'struct']);
-			assert.deepStrictEqual(res.difference.ext, {added: {}, deleted: {}, common: {}});
-			assert.ok(res.difference.struct.x instanceof CompareStatus);
-		});
-	});
-
-	describe('tuple()', () => {
-		// current behavior: diffStruct копит числом; difference — сырые булевы/компараторы
-		it('только tupleStruct → сравнение по позициям, статус 0 (current behavior)', () => {
-			const res = tuple([eq, eq])([1, 2], [1, 3]);
-			assert.strictEqual(res.status, 0);
-			assert.deepStrictEqual(res.difference, [true, false]);
-		});
-		it('tuple с tail-компаратором → ReferenceError (current behavior: tailCompare не определён)', () => {
-			assert.throws(() => tuple([eq], eq), ReferenceError);
-		});
-		it('компараторы-CompareStatus: в difference лежат сами CompareStatus', () => {
-			const res = tuple([strict, strict])([1, 2], [1, 3]);
-			notOk(res);
-			assert.ok(res.difference[0] instanceof CompareStatus);
-			assert.ok(res.difference[1] instanceof CompareStatus);
-		});
-	});
-
-	describe('set()', () => {
-		it('set() → компаратор: разбиение на added/deleted/common, статус честный', () => {
-			const res = set()(new Set([1, 2]), new Set([2, 3]));
-			notOk(res);
-			assert.deepStrictEqual([...res.difference.added], [1]);
-			assert.deepStrictEqual([...res.difference.deleted], [3]);
-			assert.deepStrictEqual([...res.difference.common], [2]);
-		});
-		it('set(a, b) — немедленный вызов, статус — честный boolean', () => {
-			const res = set(new Set([1]), new Set([1]));
-			ok(res);
-			assert.strictEqual(res.status, true);
-		});
-		it('равные множества → true', () => ok(set()(new Set(['a', 'b']), new Set(['b', 'a']))));
-		it('set({config}) без ext → passthrough: работает как cmpSet', () => {
-			const cmp = set({});
-			ok(cmp(new Set([1]), new Set([1])));
-			notOk(cmp(new Set([1]), new Set([2])));
-		});
-	});
-
-	describe('map()', () => {
-		it('map(strict) — честный статус при совпадении (баг копления исправлен)', () => {
-			const res = map(strict)(new Map([['x', 1]]), new Map([['x', 1]]));
-			ok(res);
-			assert.strictEqual(res.status, true);
-			assert.ok(res.difference.common.get('x') instanceof CompareStatus);
-		});
-		it('разные значения → false', () => {
-			notOk(map(strict)(new Map([['x', 1]]), new Map([['x', 2]])));
-		});
-		it('лишний ключ b → deleted', () => {
-			const res = map(strict)(new Map([['x', 1]]), new Map([['x', 1], ['y', 2]]));
-			notOk(res);
-			assert.deepStrictEqual([...res.difference.added.keys()], []);
-			assert.deepStrictEqual([...res.difference.deleted.keys()], ['y']);
-		});
-	});
-
-	describe('joinComparator()', () => {
-		it('основной контракт: фасеты-CompareStatus → честный статус, diff = .difference каждого', () => {
-			const res = joinComparator([
-				['x', field('x', strict)],
-				['y', field('y', strict)]
-			])({x: 1, y: 2}, {x: 1, y: 2});
-			ok(res);
-			assert.strictEqual(res.status, true);
-			assert.deepStrictEqual(res.difference, {
-				x: {actual: 1, expected: 1},
-				y: {actual: 2, expected: 2}
-			});
-		});
-		it('не совпал один фасет → статус false, диагностика из .difference', () => {
-			const res = joinComparator([
-				['x', field('x', strict)],
-				['y', field('y', strict)]
-			])({x: 1, y: 2}, {x: 1, y: 3});
-			notOk(res);
-			assert.deepStrictEqual(res.difference.y, {actual: 2, expected: 3});
-		});
-		// current behavior: CompareStatus.join ждёт CompareStatus и читает .difference;
-		// булев true даёт undefined в diff (свойства .difference у false нет)
-		it('fallback: булевы компараторы → статус честный, но в diff undefined (current behavior)', () => {
-			const res = joinComparator([
-				['x', field('x', eq)],
-				['y', field('y', eq)]
-			])({x: 1, y: 2}, {x: 1, y: 2});
-			ok(res);
-			assert.deepStrictEqual(res.difference, {x: undefined, y: undefined});
-		});
-		it('fallback: булев false → статус 0', () => {
-			assert.strictEqual(joinComparator([
-				['x', field('x', eq)],
-				['y', field('y', eq)]
-			])({x: 1, y: 2}, {x: 1, y: 3}).status, false);
-		});
-		it('единственная запись → passthrough, Into и argtype игнорируются', () => {
-			assert.strictEqual(joinComparator([['q', eq]]), eq);
-			assert.strictEqual(joinComparator([['q', eq]], Map), eq);
-		});
-		it('typeof Into === "string" → уходит в argtype', () => {
-			assert.strictEqual(joinComparator([
-				['x', field('x', eq)], ['y', field('y', eq)]
-			], 'object').argtype, 'object');
-		});
-		it('Into — класс: into[key] назначается свойством, а не set() (current behavior)', () => {
-			const res = joinComparator([
-				['x', field('x', strict)],
-				['y', field('y', strict)]
-			], Map)({x: 1, y: 2}, {x: 1, y: 2});
-			assert.ok(res.difference instanceof Map);
-			assert.strictEqual(res.difference.get('x'), undefined);
-			assert.deepStrictEqual(res.difference.x, {actual: 1, expected: 1});
-		});
-	});
-	
-	describe('пустые контейнеры', () => {
-		// ожидаемое поведение: «равны ⇔ в diff нет блоков кроме common»,
-		// пустой diff — частный случай равенства, а не «не равно»
-		it('arrayStatus([]) → true', () => {
-			assert.strictEqual(arrayStatus([]), true);
-		});
-		it('array(eq)([], []) → true, diff пуст', () => {
-			const res = array(eq)([], []);
-			ok(res);
-			assert.deepStrictEqual(res.difference, []);
-		});
-		it('text("", "") → true', () => ok(text('', '')));
-		it('arrayParallel(eq)([], []) → true', () => ok(arrayParallel(eq)([], [])));
-		it('sortedArray(eq, num)([], []) → true', () => ok(sortedArray(eq, num)([], [])));
-		// до фикса этот путь уже работал: smallArrayDiff возвращает [{common, value:[]}]
-		it('array(eq, smallArrayDiff)([], []) → true', () => ok(array(eq, smallArrayDiff)([], [])));
-		// контрпримеры: непустые различия не теряют строгость
-		it('added → false', () => notOk(array(eq)([1], [])));
-		it('deleted → false', () => notOk(array(eq)([], [1])));
-		it('разница → false', () => notOk(array(eq)([1], [2])));
-	});	
 });

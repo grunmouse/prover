@@ -1,3 +1,4 @@
+const CompareStatus = require('./compare-status.js');
 
 /**
  * Сравнивает массивы, один из которых короткий
@@ -22,7 +23,7 @@ function smallArrayDiff(a, b, itemCompare){
 		for(;index<len;++index){
 			let cmp = compare(longed[index], one[0]);
 			if(+cmp){
-				let commonValue = cmp === true ? one[0] : cmp.difference;
+				let commonValue = CompareStatus.unwrap(cmp);
 				let prev = longed.slice(0, index);
 				let post = longed.slice(index+1);
 				let result = [];
@@ -43,7 +44,7 @@ function smallArrayDiff(a, b, itemCompare){
 		if(b.length === 1){
 			let cmp = itemCompare(a[0], b[0]);
 			if(+cmp){
-				let commonValue = cmp === true ? a[0] : cmp.difference;
+				let commonValue = CompareStatus.unwrap(cmp);
 				return [{status:'common', value:[commonValue]}];
 			}
 			else{
@@ -77,6 +78,10 @@ function smallArrayDiff(a, b, itemCompare){
 }
 
 function sortedArrayDiff(a, b, itemCompare, itemSorter){
+	let fast = smallArrayDiff(a, b, itemCompare);
+	if(fast){
+		return fast;
+	}
 
 	let i=0, j=0, m = a.length, n = b.length;
 	let diff = [], current;
@@ -123,6 +128,9 @@ function sortedArrayDiff(a, b, itemCompare, itemSorter){
 			append('deleted', b[j]);
 			++j
 		}
+		else{
+			throw new TypeError('sortedArrayDiff: itemSorter вернул не число');
+		}
 	}
 
 	addTail(b, j, n, 'deleted');
@@ -140,6 +148,11 @@ function sortedArrayDiff(a, b, itemCompare, itemSorter){
 
 
 function arrayDiff(a, b, itemCompare){
+	let fast = smallArrayDiff(a, b, itemCompare);
+	if(fast){
+		return fast;
+	}
+
 	let substrings = [];
 	
 	let m = a.length, n = b.length;
@@ -150,7 +163,7 @@ function arrayDiff(a, b, itemCompare){
 			let cmp = itemCompare(a[i], b[j]);
 			if(+cmp){
 				let substr = previous[j-1];
-				let commonValue = cmp === true ? b[j] : cmp.difference;
+				let commonValue = CompareStatus.unwrap(cmp);
 				
 				if(substr){
 					substr.length++;
@@ -251,9 +264,14 @@ function arrayDiff(a, b, itemCompare){
 }
 
 function arrayParallelDiff(a, b, itemCompare){
+
+	if(a.length === 0 && b.length === 0){
+		return [{status:'common', value:[]}];		
+	}
 	let len = Math.min(a.length, b.length);
 	
-	let result = [], status = a.length === b.length;
+	
+	let result = [];
 	
 	let current;
 	for(let i=0; i<len; ++i){
@@ -262,16 +280,7 @@ function arrayParallelDiff(a, b, itemCompare){
 			current = {status: +cmp ? 'common' : 'difference', value : []};
 			result.push(current);
 		}
-		let commonValue;
-		if(cmp === true){
-			commonValue = a[i];
-		}
-		else if(cmp === false){
-			commonValue = {actual:a[i], expected:b[i]};
-		}
-		else{
-			commonValue = cmp.difference;
-		}
+		let commonValue = CompareStatus.unwrap(cmp);
 		current.value.push(commonValue);
 	}
 	
@@ -285,17 +294,17 @@ function arrayParallelDiff(a, b, itemCompare){
 	return result;
 }
 
-function isIndex(over, min=0){
+function isIndex(over, min=0, integer=true){
 	return (key)=>{
 		key = +key;
-		return !isNaN(key) && key<over && key>=min;
+		return !isNaN(key) && key<over && key>=min && (!integer || Number.isInteger(key));
 	};
 }
 
-function notIsIndex(over, min=0){
+function notIsIndex(over, min=0, integer=true){
 	return (key)=>{
 		key = +key;
-		return isNaN(key) || key>=over || key<min;
+		return isNaN(key) || key>=over || key<min || (integer && !Number.isInteger(key));
 	};
 }
 

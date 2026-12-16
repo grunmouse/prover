@@ -22,7 +22,8 @@ const {
 const {
 	strict,
 	ignore,
-	approxNumber
+	approxNumber,
+	byFunction
 } = require('./cmp-primitives.js');
 
 const CompareStatus = require('./compare-status.js');
@@ -32,35 +33,13 @@ support
 */
 
 
-
+//Выборка подмножества по ключам
 function citeObject(source, keys){
 	let result = {};
 	for(let key of keys){
 		result[key] = source[key];
 	}
 	return result;
-}
-
-function propsByKeys(a, b, aKey, bKey, itemCompare){
-	let {added, deleted, common} = setDiff(aKey, bKey);
-	
-	let status = (added.size === 0) && (deleted.size === 0)
-	
-	let com = {};
-	for(let key of common){
-		let cmp = itemCompare(a[key], b[key]);
-		com[key] = cmp;
-		status = status && (+cmp);
-	}
-
-	return new CompareStatus(
-		!!status,
-		{
-			added: citeObject(a, added),
-			deleted: citeObject(b, deleted),
-			common: com
-		}
-	);
 }
 
 function citeMap(source, keys){
@@ -71,38 +50,48 @@ function citeMap(source, keys){
 	return result;
 }
 
-
-function mapItemsByKeys(a, b, aKey, bKey, itemCompare){
+function differenceDictByKeys(a, b, aKey, bKey, doCompare, fromEntries, cite){
 	let {added, deleted, common} = setDiff(aKey, bKey);
 	
 	let status = (added.size === 0) && (deleted.size === 0)
-	
-	let com = new Map();
-	for(let key of common){
-		let cmp = itemCompare(a.get(key), b.get(key));
-		com.set(key, cmp);
-		status = status && (+cmp);
-	}
 
+	let cmpCommon = CompareStatus.commonStatus(
+		[...common].map((key)=>[key, doCompare(a, b, key)]),
+		fromEntries
+	);
+	
 	return new CompareStatus(
-		!!status,
+		status && +cmpCommon,
 		{
-			added: citeMap(a, added),
-			deleted: citeMap(b, deleted),
-			common: com
+			added: cite(a, added),
+			deleted: cite(b, deleted),
+			common: cmpCommon.difference
 		}
 	);
 }
 
+function propsByKeys(a, b, aKey, bKey, itemCompare){
+	return differenceDictByKeys(a, b, aKey, bKey, 
+		(a,b, key)=>itemCompare(a[key], b[key]),
+		(entries)=>Object.fromEntries(entries),
+		citeObject
+	);
+}
+
+function mapItemsByKeys(a, b, aKey, bKey, itemCompare){
+	return differenceDictByKeys(a, b, aKey, bKey, 
+		(a,b, key)=>itemCompare(a.get(key), b.get(key)), 
+		(entries)=>new Map(entries),
+		citeMap
+	);
+}
+
+
 function diffStruct(a, b, fields, into){
-	let status = true;
-	for(let [key, compare] of fields){
-		let cmp = compare(a[key], b[key]);
-		into[key] = cmp;
-		status = status && (+cmp);
-	}
-	
-	return {status, diff:into};
+	return CompareStatus.join(
+		fields.map(([key, compare]) => [key, compare(a[key], b[key])]),
+		into || {}
+	);
 }
 
 function ext(extItemCompare){
@@ -129,34 +118,6 @@ function joinComparator(entries, Into, argtype){
 		Into = undefined;
 	}
 	
-	if(entries.length === 1){
-		return entries[0][1];
-	}
-	
-	/*const fun = function(a, b){
-		let status = true;
-		let diff = !!Into ? new Into() : {};
-		
-		for(let [key, comparator] of entries){
-			let cmp = comparator(a, b);
-			let commonValue;
-			if(cmp === true){
-				commonValue = a;
-			}
-			else if(cmp === false){
-				commonValue = {actual: a, expected: b};
-			}
-			else{
-				commonValue = cmp.difference; 
-			}
-			
-			diff[key] = commonValue;
-			status = status && (+cmp);
-		}
-		
-		return new CompareStatus(!!status, diff);
-	}	*/
-	
 	const fun = function(a, b){
 		return CompareStatus.join(
 			entries.map(([key, comparator]) => [key, comparator(a, b)]),
@@ -169,6 +130,85 @@ function joinComparator(entries, Into, argtype){
 	return fun;
 }
 
+function tuple_array(struct){
+	const fields = struct.map((value, i)=>([i, value]));
+	let fun = function tuple_array(a, b){
+		return diffStruct(a, b, fields, []);
+	}
+	fun.argtype = "array";
+
+	return fun;
+}
+
+/** 
+ * Создаёт функцию, получающую для данного объекта все свойства, кроме вошедших в структуру или элементов массива
+ * @param struct : Object - структура, ключи которой не перечисляются
+ * @param notIndex : Boolean - признак не перечислять числовые индексы в массивоподобных объектах
+ */
+function extKeysGetter(struct, notIndex){
+	let filter;
+	if(struct){
+		if(notIndex){
+			filter = (a)=>{
+				const notIndex = notIsIndex(a.length, 0);
+				return (key)=>(notIndex(key) && !struct.hasOwnProperty(key));
+			};
+		}
+		else{
+			filter = ()=>(key)=>(!struct.hasOwnProperty(key));
+		}
+		
+	}
+	else{
+		if(notIndex){
+			filter = (a)=>(notIsIndex(a.length, 0));
+		}
+		else{
+			filter = ()=>()=>(true);
+		}
+	}
+
+	let getExtKeys = (a)=>Object.keys(a).filter(filter(a));
+	
+	return getExtKeys;
+}
+
+function extendableComparator(baseKey, baseComparator, methods) {
+	
+	const entries = [[baseKey, baseComparator]];
+
+	const fun = function (a, b) {
+		if (entries.length <= 1) {
+			return baseComparator(a, b);
+		}
+		return CompareStatus.join(
+			entries.map(([key, comparator]) => [key, comparator(a, b)]),
+			{}
+		);
+	};
+
+	fun.entries = entries;
+	
+	fun._killMethods = function(names, referer){
+		names.forEach((name)=>{
+			if(name === referer){
+				fun[name] = function(){throw Error(`Нельзя использовать ${name} повторно!`)};
+			}
+			else{
+				fun[name] = function(){throw Error(`Нельзя использовать ${name} после ${referer}!`)};
+			}
+		});
+	}
+
+	for (const [name, effect] of methods) {
+		fun[name] = function (...args) {
+			effect(fun, ...args);
+			return fun;
+		};
+	}
+
+	return fun;
+}
 
 /*
  /support
@@ -191,8 +231,28 @@ function text(a, b){
 text.argtype = "string";
 
 
+function stringParallel(a, b){
+	if(a === b){
+		return strict(a, b);
+	}
+	let diff = stringParallelDiff(a, b);
+	let status = arrayStatus(diff);
+	
+	return new CompareStatus(status, diff);
+	
+}
+stringParallel.argtype = "string";
 
-function array(itemCompare, diffMethod){
+function cmpStruct(struct){
+	const fields = Object.entries(struct);
+	let fun = function(a, b){
+		return diffStruct(a, b, fields, {});
+	}
+	fun.argtype = "object";
+	return fun;
+}
+
+function cmpArray(itemCompare, diffMethod){
 	diffMethod = diffMethod || arrayDiff;
 	let fun = function diff_array(a, b){
 		let diff = diffMethod(a, b, itemCompare);
@@ -204,165 +264,6 @@ function array(itemCompare, diffMethod){
 		return new CompareStatus(status, diff);
 	}
 	fun.argtype = "array";
-	return fun;
-}
-
-function arrayParallel(itemCompare){
-	return array(itemCompare, arrayParallelDiff);
-}
-
-function sortedArray(itemCompare, itemSorter){
-	return array(itemCompare, sortedDiffMethod(itemSorter));
-}
-
-function objectAsDict(itemCompare){
-	let fun = function dict_object(a, b){
-		let aKey = Object.keys(a), bKey = Object.keys(b);
-
-		return propsByKeys(a, b, aKey, bKey, itemCompare);
-	}
-	fun.argtype = "object";
-	return fun;
-}
-
-function objectAsStruct(struct){
-	const fields = Object.entries(struct);
-	let fun = function(a, b){
-		let diff = diffStruct(a, b, fields, {});
-		return new CompareStatus(diff.status, diff.diff);
-	}
-	fun.argtype = "object";
-	return fun;
-}
-
-function tuple_array(struct){
-	const fields = struct.map((value, i)=>([i, value]));
-	let fun = function tuple_array(a, b){
-		let diff = diffStruct(a, b, fields, []);
-		return new CompareStatus(diff.status, diff.diff);
-	}
-	fun.argtype = "array";
-
-	return fun;
-}
-
-function fields_object(config){
-	let extStruct = config.struct;
-	let extComparator = config.ext;
-	
-	
-	let fields = [];
-
-	if(extStruct){
-		fields.push(['struct', objectAsStruct(extStruct)]);
-	}
-	if(extComparator){
-		if(extComparator.name !== 'ext'){
-			extComparator = ext(extComparator);
-		}
-
-		let filter;
-		if(extStruct){
-			if(config.notIndex){
-				filter = (a)=>{
-					const notIndex = notIsIndex(a.length, 0);
-					return (key)=>(notIndex(key) && !extStruct.hasOwnProperty(key));
-				};
-			}
-			else{
-				filter = ()=>(key)=>(!extStruct.hasOwnProperty(key));
-			}
-			
-		}
-		else{
-			if(config.notIndex){
-				filter = (a)=>(notIsIndex(a.length, 0));
-			}
-			else{
-				filter = ()=>()=>(true);
-			}
-		}
-
-		let getExtKeys = (a)=>Object.keys(a).filter(filter(a));
-
-		
-		fields.push(['ext', extComparator(getExtKeys)]);
-	}
-	
-	return fields;
-}
-
-function fields_array(config){
-	let fields = [];
-	let tupleStruct = config.tuple || [];
-	let tailComparator = config.tail;
-	let extStruct = config.struct;
-	let extComparator = config.ext;
-	
-	if(extComparator === true){
-		extComparator = tailComparator;
-	}
-	
-	if(tupleStruct.length > 0){
-		fields.push(['tuple', tuple_array(tupleStruct)]);
-	}
-	if(tailComparator){
-		fields.push([tupleStruct.length > 0 ? 'tail' : 'array', tail(tupleStruct.length, tailCompare)]);
-	}
-	
-	fields.push(...fields_object({struct:extStruct, ext:extComparator, notIndex:true}));
-	
-	return fields;
-}
-
-function tuple(tupleStruct, tailComparator, extStruct, extComparator){
-	if(tailComparator && typeof tailComparator === "function" && tailComparator.name === "ext"){
-		//extComparator 001
-		extComparator = tailComparator;
-		extStruct = undefined;
-		tailComparator = undefined;
-	}
-	else if(tailComparator && typeof tailComparator === "object"){
-		//extStruct 010
-		//extStruct, extComparator 011
-		extComparator = extStruct;
-		extStruct = tailComparator;
-		tailComparator = undefined;
-	}
-	else if(extStruct && typeof extStruct === "function"){
-		//tailComparator, extComparator 101
-		extComparator = extStruct;
-		extStruct = undefined;
-	}
-	//else{
-	//tailComparator 100
-	//tailComparator, extStruct 110
-	//tailComparator, extStruct, extComparator 111
-	//}
-	
-	let fields = fields_array({
-		tuple:tupleStruct,
-		tail:tailComparator,
-		struct:extStruct,
-		ext:extComparator
-	});
-
-	fun = joinComparator(fields);
-
-	return fun;
-}
-
-function struct(extStruct, extComparator){
-	if(extStruct && typeof extStruct === "function"){
-		extComparator = extStruct;
-		extStruct = undefined;
-	}
-	
-
-	let fields = fields_object({struct:extStruct, ext:extComparator});
-
-	fun = joinComparator(fields);
-
 	return fun;
 }
 
@@ -387,43 +288,113 @@ function cmpSet(a, b){
 
 cmpSet.argtype = "Set";
 
-function set(a, b){
-	if(a && b){
-		return cmpSet(a, b);
+
+const methods_struct_ext = (notIndex=false)=> ([
+	['struct', (fun, fields)=>{
+		fun.entries.push(['struct', cmpStruct(fields)]);
+		fun._struct = fields;
+		
+		fun._killMethods(['struct'], 'struct');
+	}],
+	['ext', (fun, extItemComparator)=>{
+		let getExtKeys = extKeysGetter(fun._struct, notIndex);
+		
+		let extCompatator = ext(extItemComparator)(getExtKeys);
+		
+		fun.entries.push(['ext', extCompatator]);
+		
+		fun._killMethods(['struct', 'ext'], 'ext');
+	}]
+]);
+
+/*
+ Боевые
+*/
+
+/**
+ * объект-словарь
+ */
+function object(itemCompare){
+	let fun = function dict_object(a, b){
+		let aKey = Object.keys(a), bKey = Object.keys(b);
+
+		return propsByKeys(a, b, aKey, bKey, itemCompare);
 	}
-	if(!b && typeof a === 'object'){
-		return propExtWrapper(['set', cmpSet], a);
-	}
-	
-	return cmpSet;
+	fun.argtype = "object";
+	return fun;
 }
 
+function struct(fields){
+	let fun = extendableComparator('struct', cmpStruct(fields),
+		[
+			['ext', (fun, extItemComparator)=>{
+				let getExtKeys = extKeysGetter(fields, false);
+				
+				let extCompatator = ext(extItemComparator)(getExtKeys);
+				
+				fun.entries.push(['ext', extCompatator]);
+				
+				fun._killMethods(['ext'], 'ext');
+			}]
+		]
+	);
+	
+	fun.argtype = "object";
+	return fun;
+}
+
+function array(itemCompare, diffMethod){
+	let fun = extendableComparator('array', cmpArray(itemCompare, diffMethod), methods_struct_ext(true) );
+	fun.argtype = "array";
+	return fun;
+}
+
+function arrayParallel(itemCompare){
+	return array(itemCompare, arrayParallelDiff);
+}
+
+function sortedArray(itemCompare, itemSorter){
+	return array(itemCompare, sortedDiffMethod(itemSorter));
+}
+
+function tuple(fields){
+	let fun = extendableComparator('tuple', tuple_array(fields),
+		[
+			['tail', (fun, tailCompare)=>{
+				fun.entries.push(['tail', tail(fields.length, tailCompare)]);
+				
+				fun._killMethods(['tail'], 'tail');
+			}],
+			...methods_struct_ext(true)
+		]
+	);
+	fun.argtype = "array";
+	return fun;
+}
+
+const set = extendableComparator('set', cmpSet, methods_struct_ext());
 set.argtype = "Set";
 
-function propExtWrapper(base, extConfig){
-	let extFields = Array.isArray(extConfig) ? extConfig : fields_object(extConfig);
-	
-	let fields = [base,	...extFields];
-	
-	return joinComparator(fields);
+function map(itemCompare){
+	let fun = extendableComparator('map', cmpMap(itemCompare), methods_struct_ext());
+	fun.argtype = "Map";
+	return fun;
 }
-
-function map(itemCompare, extConfig){
-	if(!extConfig){
-		return cmpMap(itemCompare);
-	}
-	return propExtWrapper(['map', cmpMap(itemCompare)], extConfig);
-}
-
-
 
 module.exports = {
 	strict,
 	ignore,
 	
 	approxNumber,
+	byFunction,
 	
+	arrayDiff,
+	sortedArrayDiff,
+	arrayParallelDiff,
+
+
 	text,
+	stringParallel,
 	
 	array,
 	arrayParallel,
@@ -431,8 +402,7 @@ module.exports = {
 	tuple,
 
 	
-	objectAsDict,
-	objectAsStruct,
+	object,
 	struct,
 	
 	map,

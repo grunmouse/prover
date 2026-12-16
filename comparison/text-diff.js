@@ -12,7 +12,6 @@ function textDiff(a, b){
 			let cmp = a[i] === b[j];
 			if(cmp){
 				let substr = previous[j-1];
-				cmp = b[j];
 				if(substr){
 					substr.length++;
 				}
@@ -64,7 +63,7 @@ function textDiff(a, b){
 		});
 
 		//Усекаем пересекаемые
-		substrings.forEach((item)=>{
+		substrings = substrings.filter((item)=>{
 			if(item.i < selected.i && item.k >= selected.i || item.j<selected.j && item.l >= selected.j){
 				let c = Math.max(item.k - selected.i, item.l - selected.j) + 1;
 				item.length -= c;
@@ -77,6 +76,8 @@ function textDiff(a, b){
 				item.i += c;
 				item.j += c;
 			}
+			
+			return item.length>0;
 		});
 	}
 	
@@ -115,13 +116,27 @@ function stringParallelDiff(a, b){
 	let result = [], status = a.length === b.length;
 	
 	let current;
+	
+	
 	for(let i=0; i<len; ++i){
 		let cmp = a[i] === b[i];
-		if(!current || (current.status==='common') !== (!!+cmp)){
-			current = {status: +cmp ? 'common' : 'difference', value : []};
+		if(!current || (current.status==='common') !== (cmp)){
+			if(cmp){
+				current = {status: 'common', value : []};
+			}
+			else{
+				current = {status: 'difference', actual:[], expected:[]};
+			}
+			
 			result.push(current);
 		}
-		current.value.push(cmp);
+		if(cmp){
+			current.value.push(b[i]);
+		}
+		else{
+			current.actual.push(a[i]);
+			current.expected.push(b[i]);
+		}
 	}
 	
 	if(a.length > len){
@@ -132,7 +147,15 @@ function stringParallelDiff(a, b){
 	}	
 	
 	result.forEach((item)=>{
-		item.value = item.value.join('');
+		if(item.value){
+			item.value = item.value.join('');
+		}
+		if(item.actual){
+			item.actual = item.actual.join('');
+		}
+		if(item.expected){
+			item.expected = item.expected.join('');
+		}
 	});
 	
 	return result;

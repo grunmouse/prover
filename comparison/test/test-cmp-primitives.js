@@ -1,56 +1,142 @@
 'use strict';
 
 /**
- * Характеризационные тесты: фиксируют ПОВЕДЕНИЕ КАК ЕСТЬ.
- * Спорные места помечены "// current behavior:" — чинить будем позже.
- * Запуск: npx mocha comparison.test.js (файл лежит рядом с модулями)
+ * Тесты задуманного поведения cmp-primitives.js.
+ * Контракт листового компаратора:
+ *  - совпало → difference — expected-значение (сторона b), редуцированное;
+ *  - не совпало → {actual, expected, ...мета};
+ *  - статус — строго boolean.
+ * Запуск: npx mocha test-cmp-primitives.js
+ * (модули лежат в ../ относительно этого файла)
  */
 
 const assert = require('assert');
-
 const CompareStatus = require('../compare-status.js');
-const { strict, ignore, approxNumber } = require('../cmp-primitives.js');
-const { setDiff } = require('../set-diff.js');
-const { textDiff, stringParallelDiff } = require('../text-diff.js');
-const {
-	arrayDiff, smallArrayDiff, sortedArrayDiff, arrayParallelDiff,
-	isIndex, notIsIndex, arrayStatus, sortedDiffMethod
-} = require('../array-diff.js');
-const {
-	array, arrayParallel, sortedArray, text,
-	objectAsDict, objectAsStruct, struct, tuple, set, map,
-	joinComparator
-} = require('../comparison.js');
+const { strict, ignore, approxNumber, byFunction } = require('../cmp-primitives.js');
 
-const eq = (a, b) => a === b;
-const num = (a, b) => a - b;
 const ok = r => assert.strictEqual(+r, 1);
 const notOk = r => assert.strictEqual(+r, 0);
 
 describe('cmp-primitives.js', () => {
-	it('strict: равенство/неравенство + difference', () => {
-		ok(strict(1, 1));
-		const r = strict(1, 2);
-		notOk(r);
-		assert.deepStrictEqual(r.difference, {actual: 1, expected: 2});
+
+	describe('strict', () => {
+		it('равные примитивы → true, difference — значение (не объект-диагностика)', () => {
+			const res = strict(1, 1);
+			ok(res);
+			assert.strictEqual(res.difference, 1);
+		});
+		it('равные объекты → true, difference — сам объект', () => {
+			const o = {};
+			const res = strict(o, o);
+			ok(res);
+			assert.strictEqual(res.difference, o);
+		});
+		it('результат — CompareStatus', () => {
+			assert.ok(strict(1, 1) instanceof CompareStatus);
+		});
+		it('различие → {actual, expected}, статус false', () => {
+			const res = strict(1, 2);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: 1, expected: 2});
+		});
+		it('нет коэрции типов: строка и число различны', () => {
+			const res = strict('1', 1);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: '1', expected: 1});
+		});
+		it('0 и false различны', () => {
+			notOk(strict(0, false));
+		});
+		it('-0 и 0 равны (семантика ===)', () => {
+			ok(strict(-0, 0));
+		});
+		it('NaN равен NaN (проверка по Number.isNaN)', () => {
+			const res = strict(NaN, NaN);
+			ok(res);
+			assert.ok(Number.isNaN(res.difference));
+		});
+		it('undefined равен undefined', () => {
+			const res = strict(undefined, undefined);
+			ok(res);
+			assert.strictEqual(res.difference, undefined);
+		});
+		it('argtype "any"', () => assert.strictEqual(strict.argtype, 'any'));
 	});
-	it('strict: NaN !== NaN (current behavior)', () => notOk(strict(NaN, NaN)));
-	it('ignore: всегда true, difference — строка "ignored"', () => {
-		const r = ignore();
-		ok(r);
-		assert.strictEqual(r.difference, 'ignored');
+
+	describe('ignore', () => {
+		it('всегда true, независимо от значений', () => {
+			ok(ignore(1, 2));
+			ok(ignore(undefined, undefined));
+		});
+		it('payload — expected-значение (b), без маркера "ignored"', () => {
+			assert.strictEqual(ignore(1, 2).difference, 2);
+		});
+		it('значение может отсутствовать: payload undefined, статус всё равно true', () => {
+			const res = ignore(1, undefined);
+			ok(res);
+			assert.strictEqual(res.difference, undefined);
+		});
+		it('argtype "any", не фабрика', () => {
+			assert.strictEqual(ignore.argtype, 'any');
+			assert.strictEqual(ignore.length, 2);
+		});
 	});
-	it('approxNumber: |a-b| <= eps, граница включена', () => {
-		ok(approxNumber(0.1)(0.15, 0.05));
-		notOk(approxNumber(0.1)(0.15, 0.04));
+
+	describe('approxNumber(eps)', () => {
+		const near = approxNumber(1e-9);
+
+		it('фабрика: возвращает функцию с argtype "number"', () => {
+			assert.strictEqual(typeof near, 'function');
+			assert.strictEqual(near.argtype, 'number');
+			assert.strictEqual(near.name, 'approx_number');
+		});
+		it('внутри допуска → true, difference — expected-значение (b)', () => {
+			// 0.1 + 0.2 === 0.30000000000000004 — тот самый случай, ради которого всё начиналось
+			const res = near(0.1 + 0.2, 0.3);
+			ok(res);
+			assert.strictEqual(res.difference, 0.3);
+		});
+		it('вне допуска → {actual, expected, eps}', () => {
+			const res = near(0.3, 0.4);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: 0.3, expected: 0.4, eps: 1e-9});
+		});
+		it('граница исключена: |a-b| === eps → не совпало', () => {
+			const res = approxNumber(1)(0, 1);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: 0, expected: 1, eps: 1});
+		});
+		it('NaN не совпадает ни с чем конечным', () => {
+			const res = near(NaN, 1);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: NaN, expected: 1, eps: 1e-9});
+		});
+		it('eps = 0 отключает допуск полностью: даже равные дают mismatch', () => {
+			const res = approxNumber(0)(5, 5);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: 5, expected: 5, eps: 0});
+		});
 	});
-	it('approxNumber: 0.1+0.2 ≈ 0.3 в пределах eps', () => ok(approxNumber(0.001)(0.1 + 0.2, 0.3)));
-	it('approxNumber: eps попадает в difference', () => {
-		assert.deepStrictEqual(approxNumber(0.5)(1, 2).difference, {actual: 1, expected: 2, eps: 0.5});
-	});
-	it('argtype', () => {
-		assert.strictEqual(strict.argtype, 'any');
-		assert.strictEqual(ignore.argtype, 'any');
-		assert.strictEqual(approxNumber(0.1).argtype, 'number');
+
+	describe('byFunction(fun, argtype)', () => {
+		it('предикат true → статус true, payload — expected (b)', () => {
+			const res = byFunction(() => true)(1, 2);
+			ok(res);
+			assert.strictEqual(res.difference, 2);
+		});
+		it('предикат false → {actual, expected}', () => {
+			const res = byFunction(() => false)(1, 2);
+			notOk(res);
+			assert.deepStrictEqual(res.difference, {actual: 1, expected: 2});
+		});
+		it('предикат получает пару (a, b) в этом порядке', () => {
+			ok(byFunction((a, b) => a < b)(1, 2));
+			notOk(byFunction((a, b) => a < b)(2, 1));
+		});
+
+		it('argtype по умолчанию "any", кастомный передаётся', () => {
+			assert.strictEqual(byFunction(() => true).argtype, 'any');
+			assert.strictEqual(byFunction(() => true, 'number').argtype, 'number');
+		});
 	});
 });
