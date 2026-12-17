@@ -207,21 +207,21 @@ describe('sortedArrayDiff', () => {
 	const numSorter = (x, y) => x - y;
 
 	it('базовый порядок: added слева, deleted справа', () => {
-		assert.deepStrictEqual(sortedArrayDiff([1, 2, 3], [2, 3, 4], strict, numSorter),
+		assert.deepStrictEqual(sortedArrayDiff(numSorter)([1, 2, 3], [2, 3, 4], strict),
 			[{status: 'added', value: [1]},
 			 {status: 'common', value: [2, 3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [4]}]);
 	});
 
 	it('обратный порядок: common из пересечения, хвосты по краям', () => {
-		assert.deepStrictEqual(sortedArrayDiff([1, 2, 3], [3, 2, 1], strict, numSorter),
+		assert.deepStrictEqual(sortedArrayDiff(numSorter)([1, 2, 3], [3, 2, 1], strict),
 			[{status: 'added', value: [1, 2]},
 			 {status: 'common', value: [3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [2, 1]}]);
 	});
 
 	it('дубликаты: b длиннее за счёт лишних копий', () => {
-		assert.deepStrictEqual(sortedArrayDiff([1, 1], [1, 1, 1], strict, numSorter),
+		assert.deepStrictEqual(sortedArrayDiff(numSorter)([1, 1], [1, 1, 1], strict),
 			[{status: 'common', value: [1, 1].map(wrapCmp(true))},
 			 {status: 'deleted', value: [1]}]);
 	});
@@ -229,7 +229,7 @@ describe('sortedArrayDiff', () => {
 	it('детектор: после unsorted-сплайса возможны смежные added (решение о склейке не принято)', () => {
 		const A = [{key: 1, tag: 'p'}, {key: 2, tag: 'u1'}, {key: 3, tag: 'u2'}];
 		const B = [{key: 0, tag: 'd'}, {key: 2, tag: 'u2'}, {key: 3, tag: 'u1'}];
-		const diff = sortedArrayDiff(A, B, byTag, (x, y) => x.key - y.key);
+		const diff = sortedArrayDiff((x, y) => x.key - y.key)(A, B, byTag);
 		assert.deepStrictEqual(diff.map(b => b.status),
 			['deleted', 'added', 'added', 'common', 'deleted']);
 		assert.strictEqual(diff[1].status, diff[2].status);
@@ -238,11 +238,11 @@ describe('sortedArrayDiff', () => {
 	it('itemSorter, вернувший NaN, отклоняется TypeError (требует гварда Number.isFinite)', function(){
 		this.timeout(100); // без гварда тест завис бы; короткий таймаут делает отказ быстрым
 		
-		assert.throws(() => sortedArrayDiff([1,2], [1,2], strict, () => NaN), TypeError);
+		assert.throws(() => sortedArrayDiff(() => NaN)([1,2], [1,2], strict), TypeError);
 	});
 
 	it('оба пустые — единый вид пустоты (нужен тот же гвард, что и в arrayDiff)', () => {
-		assert.deepStrictEqual(sortedArrayDiff([], [], strict, numSorter),
+		assert.deepStrictEqual(sortedArrayDiff(numSorter)([], [], strict, numSorter),
 			[{status: 'common', value: []}]);
 	});
 });
