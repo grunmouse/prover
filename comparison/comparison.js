@@ -110,7 +110,6 @@ function tuple(fields){
 			...methods_constructor
 		]
 	);
-	fun.argtype = "array";
 	return fun;
 }
 

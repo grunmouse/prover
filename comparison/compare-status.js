@@ -72,29 +72,6 @@ class CompareStatus{
 	}
 }
 
-function commonStatus(entries, makeJoin){
-	let status = true;
-	let difference = entries;
-	for(let [key, value] of entries){
-		status = status && (+value);
-	}
-	
-	if(makeJoin){
-		difference = makeJoin(difference);
-	}
-	
-	return new CompareStatus(status, difference);
-}
-
-CompareStatus.join = function(entries, into){
-	return commonStatus(entries, (pairs)=>{
-		let result = into || {};
-		for(let [key, difference] of pairs){
-			result[key] = difference;
-		}
-		return result;
-	});
-};
 
 const trusted = new WeakSet();
 
