@@ -7,11 +7,13 @@ function strict(a, b){
 	let diff = status ? b : {actual:a, expected:b};
 	return new CompareStatus(status, diff);
 }
+CompareStatus.markTrusted(strict);
 strict.argtype = "any";
 
 function ignore(a, b){
 	return new CompareStatus(true, b);
 }
+CompareStatus.markTrusted(ignore);
 ignore.argtype = "any";
 
 function approxNumber(eps){
@@ -20,6 +22,7 @@ function approxNumber(eps){
 		let diff = status ? b : {actual:a, expected:b, eps};
 		return new CompareStatus(status, diff);
 	};
+	CompareStatus.markTrusted(fun);
 	fun.argtype = "number";
 	return fun;
 	
@@ -34,6 +37,7 @@ function byFunction(condition, argtype="any"){
 		let diff = !!status ? b : {actual:a, expected:b};
 		return new CompareStatus(status, diff);
 	}
+	CompareStatus.markTrusted(fun);
 	fun.argtype = argtype;
 	
 	return fun;

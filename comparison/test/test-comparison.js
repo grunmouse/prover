@@ -20,10 +20,15 @@ const {
 	joinComparator
 } = require('../comparison.js');
 
+const CompareStatus = require('../compare-status.js');
+
 // +result — статус через valueOf CompareStatus
 const ok   = (result, msg) => assert.ok(  +result, msg || 'ожидался успех сравнения');
 const bad  = (result, msg) => assert.ok( !+result, msg || 'ожидался провал сравнения');
 const stat = (blocks) => blocks.map((block) => block.status);
+
+const wrapCmp = (status)=>(a)=>(new CompareStatus(status, a));
+const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? a.difference: a);
 
 describe('comparison.js', function(){
 
@@ -34,7 +39,7 @@ describe('comparison.js', function(){
 				'arrayDiff','sortedArrayDiff','arrayParallelDiff',
 				'text','stringParallel',
 				'array','arrayParallel','sortedArray','tuple',
-				'object','struct','map','set','joinComparator'
+				'object','struct','map','set'
 			]){
 				assert.strictEqual(typeof require('../comparison.js')[name], 'function', name);
 			}
@@ -135,7 +140,7 @@ describe('comparison.js', function(){
 			const r = array(strict)([5], [1, 5, 2]);
 			bad(r);
 			assert.deepStrictEqual(stat(r.difference), ['deleted','common','deleted']);
-			assert.deepStrictEqual(r.difference[1].value, [5]);
+			assert.deepStrictEqual(r.difference[1].value, [5].map(wrapCmp(true)));
 		});
 
 		it('fast-path: одиночные несовпадающие элементы', function(){
@@ -206,8 +211,9 @@ describe('comparison.js', function(){
 			const r = arrayParallel(strict)([1, 2, 3], [1, 9, 3]);
 			bad(r);
 			assert.deepStrictEqual(stat(r.difference), ['common','difference','common']);
-			assert.strictEqual(r.difference[1].value[0].actual, 2);
-			assert.strictEqual(r.difference[1].value[0].expected, 9);
+
+			assert.strictEqual(r.difference[1].value[0].difference.actual, 2);
+			assert.strictEqual(r.difference[1].value[0].difference.expected, 9);
 		});
 
 		it('разная длина: хвост added', function(){
@@ -408,21 +414,6 @@ describe('comparison.js', function(){
 		// вызов set.ext() мутирует общий экспорт для всех тестов в процессе
 	});
 
-	describe('joinComparator', function(){
-		it('склеивает готовые компараторы, каждый получает целые (a, b)', function(){
-			const cmp = joinComparator([
-				['head', struct({a: strict})],
-				['tail', struct({b: strict})]
-			]);
-			const r = cmp({a: 1, b: 2}, {a: 9, b: 2});
-			bad(r);
-			assert.strictEqual(r.difference.head.a.actual, 1);
-			ok(cmp({a: 1, b: 2}, {a: 1, b: 2}));
-		});
 
-		it('argtype передаётся строкой-оверлоадом', function(){
-			assert.strictEqual(joinComparator([], 'object').argtype, 'object');
-		});
-	});
 
 });

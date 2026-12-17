@@ -19,7 +19,8 @@ function mulberry32(seed){
 
 const byTag = byFunction((a,b)=>(a.tag === b.tag));
 
-
+const wrapCmp = (status)=>(a)=>(new CompareStatus(status, a));
+const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? a.difference: a);
 
 describe('smallArrayDiff', () => {
 
@@ -40,7 +41,7 @@ describe('smallArrayDiff', () => {
 
 	it('один против одного: равные — common', () => {
 		assert.deepStrictEqual(smallArrayDiff([5], [5], strict),
-			[{status: 'common', value: [5]}]);
+			[{status: 'common', value: [5].map(wrapCmp(true))}]);
 	});
 
 	it('один против одного: разные — deleted раньше added', () => {
@@ -50,7 +51,7 @@ describe('smallArrayDiff', () => {
 
 	it('один против многих: попадание в середину', () => {
 		assert.deepStrictEqual(smallArrayDiff([2], [1, 2, 3], strict),
-			[{status: 'deleted', value: [1]}, {status: 'common', value: [2]}, {status: 'deleted', value: [3]}]);
+			[{status: 'deleted', value: [1]}, {status: 'common', value: [2].map(wrapCmp(true))}, {status: 'deleted', value: [3]}]);
 	});
 
 	it('один против многих: промах', () => {
@@ -60,7 +61,7 @@ describe('smallArrayDiff', () => {
 
 	it('многие против одного: попадание в середину', () => {
 		assert.deepStrictEqual(smallArrayDiff([1, 2, 3], [2], strict),
-			[{status: 'added', value: [1]}, {status: 'common', value: [2]}, {status: 'added', value: [3]}]);
+			[{status: 'added', value: [1]}, {status: 'common', value: [2].map(wrapCmp(true))}, {status: 'added', value: [3]}]);
 	});
 
 	it('многие против одного: промах', () => {
@@ -72,7 +73,7 @@ describe('smallArrayDiff', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(smallArrayDiff(A, B, byTag),
-			[{status: 'common', value: [{tag: 'x', side: 'B'}]}]);
+			[{status: 'common', value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
 	});
 
 	it('оба длинные — undefined (принятый результат)', () => {
@@ -94,33 +95,33 @@ describe('arrayDiff', () => {
 
 	it('равные массивы — один common', () => {
 		assert.deepStrictEqual(arrayDiff([1, 2, 3], [1, 2, 3], strict),
-			[{status: 'common', value: [1, 2, 3]}]);
+			[{status: 'common', value: [1, 2, 3].map(wrapCmp(true))}]);
 	});
 
 	it('замена в середине: common вокруг пары deleted/added', () => {
 		assert.deepStrictEqual(arrayDiff([1, 2, 3], [1, 4, 3], strict),
-			[{status: 'common', value: [1]}, {status: 'deleted', value: [4]},
-			 {status: 'added', value: [2]}, {status: 'common', value: [3]}]);
+			[{status: 'common', value: [1].map(wrapCmp(true))}, {status: 'deleted', value: [4]},
+			 {status: 'added', value: [2]}, {status: 'common', value: [3].map(wrapCmp(true))}]);
 	});
 
 	it('удаление в середине: элемент есть только в b', () => {
 		assert.deepStrictEqual(arrayDiff([1, 3], [1, 2, 3], strict),
-			[{status: 'common', value: [1]}, {status: 'deleted', value: [2]}, {status: 'common', value: [3]}]);
+			[{status: 'common', value: [1].map(wrapCmp(true))}, {status: 'deleted', value: [2]}, {status: 'common', value: [3].map(wrapCmp(true))}]);
 	});
 
 	it('несколько разрывов', () => {
 		assert.deepStrictEqual(arrayDiff([1, 2, 3], [1, 4, 3, 5, 6], strict),
-			[{status: 'common', value: [1]}, {status: 'deleted', value: [4]},
-			 {status: 'added', value: [2]}, {status: 'common', value: [3]},
+			[{status: 'common', value: [1].map(wrapCmp(true))}, {status: 'deleted', value: [4]},
+			 {status: 'added', value: [2]}, {status: 'common', value: [3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [5, 6]}]);
 	});
 
 	it('детектор усечения: пересечение прогонов режет payload (abcde vs abcXcde)', () => {
 		// common 'ab' вместо 'abc': усечённый прогон отдаёт ровно выжившие элементы result
 		assert.deepStrictEqual(arrayDiff(['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'c', 'X', 'c', 'd', 'e'], strict),
-			[{status: 'common', value: ['a', 'b']},
+			[{status: 'common', value: ['a', 'b'].map(wrapCmp(true))},
 			 {status: 'deleted', value: ['c', 'X']},
-			 {status: 'common', value: ['c', 'd', 'e']}]);
+			 {status: 'common', value: ['c', 'd', 'e'].map(wrapCmp(true))}]);
 	});
 
 	it('реверс: жадный выбор берёт прогон ближе к концу a, края расщепляются', () => {
@@ -128,7 +129,7 @@ describe('arrayDiff', () => {
 		assert.deepStrictEqual(arrayDiff([1, 2, 3, 4, 5], [5, 4, 3, 2, 1], strict),
 			[{status: 'deleted', value: [5, 4]},
 			 {status: 'added', value: [1, 2]},
-			 {status: 'common', value: [3]},
+			 {status: 'common', value: [3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [2, 1]},
 			 {status: 'added', value: [4, 5]}]);
 	});
@@ -137,7 +138,7 @@ describe('arrayDiff', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(arrayDiff(A, B, byTag),
-			[{status: 'common', value: [{tag: 'x', side: 'B'}]}]);
+			[{status: 'common', value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
 	});
 
 
@@ -165,8 +166,8 @@ describe('arrayDiff', () => {
 				else if(block.status === 'deleted') rb.push(...block.value);
 				else { ra.push(...block.value); rb.push(...block.value); }
 			}
-			assert.deepStrictEqual(ra, a, 'added+common != a');
-			assert.deepStrictEqual(rb, b, 'deleted+common != b');
+			assert.deepStrictEqual(ra.map(unwrapCmp), a, 'added+common != a');
+			assert.deepStrictEqual(rb.map(unwrapCmp), b, 'deleted+common != b');
 		}
 	});
 
@@ -195,8 +196,8 @@ describe('arrayDiff', () => {
 					else if(block.status === 'deleted') rb.push(...block.value);
 					else { ra.push(...block.value); rb.push(...block.value); }
 				}
-				assert.deepStrictEqual(ra, a);
-				assert.deepStrictEqual(rb, b);
+				assert.deepStrictEqual(ra.map(unwrapCmp), a);
+				assert.deepStrictEqual(rb.map(unwrapCmp), b);
 			}
 	});
 });
@@ -208,20 +209,20 @@ describe('sortedArrayDiff', () => {
 	it('базовый порядок: added слева, deleted справа', () => {
 		assert.deepStrictEqual(sortedArrayDiff([1, 2, 3], [2, 3, 4], strict, numSorter),
 			[{status: 'added', value: [1]},
-			 {status: 'common', value: [2, 3]},
+			 {status: 'common', value: [2, 3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [4]}]);
 	});
 
 	it('обратный порядок: common из пересечения, хвосты по краям', () => {
 		assert.deepStrictEqual(sortedArrayDiff([1, 2, 3], [3, 2, 1], strict, numSorter),
 			[{status: 'added', value: [1, 2]},
-			 {status: 'common', value: [3]},
+			 {status: 'common', value: [3].map(wrapCmp(true))},
 			 {status: 'deleted', value: [2, 1]}]);
 	});
 
 	it('дубликаты: b длиннее за счёт лишних копий', () => {
 		assert.deepStrictEqual(sortedArrayDiff([1, 1], [1, 1, 1], strict, numSorter),
-			[{status: 'common', value: [1, 1]},
+			[{status: 'common', value: [1, 1].map(wrapCmp(true))},
 			 {status: 'deleted', value: [1]}]);
 	});
 
@@ -251,7 +252,7 @@ describe('arrayParallelDiff', () => {
 
 	it('равные массивы — один common, value — b-сторона', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [1, 2, 3], strict),
-			[{status: 'common', value: [1, 2, 3]}]);
+			[{status: 'common', value: [1, 2, 3].map(wrapCmp(true))}]);
 	});
 
 	it('полное несовпадение — один difference, по диагностике на позицию', () => {
@@ -260,29 +261,29 @@ describe('arrayParallelDiff', () => {
 				{actual: 1, expected: 7},
 				{actual: 2, expected: 8},
 				{actual: 3, expected: 9}
-			]}]);
+			].map(wrapCmp(false))}]);
 	});
 
 	it('чередование статусов: common / difference / common', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [1, 9, 3], strict),
-			[{status: 'common', value: [1]},
-			 {status: 'difference', value: [{actual: 2, expected: 9}]},
-			 {status: 'common', value: [3]}]);
+			[{status: 'common', value: [1].map(wrapCmp(true))},
+			 {status: 'difference', value: [{actual: 2, expected: 9}].map(wrapCmp(false))},
+			 {status: 'common', value: [3].map(wrapCmp(true))}]);
 	});
 
 	it('a длиннее — хвост added', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3, 4], [1, 2], strict),
-			[{status: 'common', value: [1, 2]}, {status: 'added', value: [3, 4]}]);
+			[{status: 'common', value: [1, 2].map(wrapCmp(true))}, {status: 'added', value: [3, 4]}]);
 	});
 
 	it('b длиннее — хвост deleted', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2], [1, 2, 3, 4], strict),
-			[{status: 'common', value: [1, 2]}, {status: 'deleted', value: [3, 4]}]);
+			[{status: 'common', value: [1, 2].map(wrapCmp(true))}, {status: 'deleted', value: [3, 4]}]);
 	});
 
 	it('хвост в один элемент после common', () => {
 		assert.deepStrictEqual(arrayParallelDiff([5, 6], [5], strict),
-			[{status: 'common', value: [5]}, {status: 'added', value: [6]}]);
+			[{status: 'common', value: [5].map(wrapCmp(true))}, {status: 'added', value: [6]}]);
 	});
 
 	it('переход difference → added: блоки не склеиваются', () => {
@@ -290,7 +291,7 @@ describe('arrayParallelDiff', () => {
 			[{status: 'difference', value: [
 				{actual: 1, expected: 9},
 				{actual: 2, expected: 9}
-			]}, {status: 'added', value: [3]}]);
+			].map(wrapCmp(false))}, {status: 'added', value: [3]}]);
 	});
 
 	it('пустой a — всё deleted', () => {
@@ -312,14 +313,14 @@ describe('arrayParallelDiff', () => {
 
 	it('NaN vs NaN: strict (SameValueZero) — common', () => {
 		assert.deepStrictEqual(arrayParallelDiff([NaN], [NaN], strict),
-			[{status: 'common', value: [NaN]}]);
+			[{status: 'common', value: [NaN].map(wrapCmp(true))}]);
 	});
 
 	it('payload common-блока — b-сторона сравнения', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(arrayParallelDiff(A, B, byTag),
-			[{status: 'common', value: [{tag: 'x', side: 'B'}]}]);
+			[{status: 'common', value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
 	});
 });
 

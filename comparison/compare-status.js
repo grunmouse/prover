@@ -46,4 +46,32 @@ CompareStatus.join = function(entries, into){
 
 CompareStatus.commonStatus = commonStatus;
 
+
+const trusted = new WeakSet();
+
+function markTrusted(fn) {
+	trusted.add(fn);
+	return fn;
+}
+
+function ensureComparator(fn) {
+	if (typeof fn !== 'function') {
+		throw new TypeError('Comparator must be a function');
+	}
+	if (trusted.has(fn)) {
+		return fn;
+	}
+
+	return markTrusted(function (a, b) {
+		const res = fn(a, b);
+		if (!(res instanceof CompareStatus)) {
+			throw new TypeError('Comparator must return CompareStatus');
+		}
+		return res;
+	});
+}
+
+CompareStatus.markTrusted = markTrusted;
+CompareStatus.ensureComparator = ensureComparator;
+
 module.exports = CompareStatus;
