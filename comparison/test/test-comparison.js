@@ -189,16 +189,12 @@ describe('comparison.js', function(){
 		});
 
 		it('one-shot: struct нельзя вызвать повторно', function(){
-			const cmp = array(strict);
-			cmp.struct({});
-			assert.throws(() => cmp.struct({}), /повторно/);
+			assert.throws(() => array(strict).struct({}).struct({}), /повторно/);
 		});
 
 		it('one-shot: после extstruct и ext мертвы', function(){
-			const cmp = array(strict);
-			cmp.ext(strict);
-			assert.throws(() => cmp.struct({}), /после ext/);
-			assert.throws(() => cmp.ext(strict), /повторно/);
+			assert.throws(() => array(strict).ext(strict).struct({}), /после ext/);
+			assert.throws(() => array(strict).ext(strict).ext(strict), /повторно/);
 		});
 	});
 
@@ -301,9 +297,7 @@ describe('comparison.js', function(){
 		});
 
 		it('one-shot: повторный tail - ошибка', function(){
-			const cmp = tuple([strict]);
-			cmp.tail(array(strict));
-			assert.throws(() => cmp.tail(array(strict)), /повторно/);
+			assert.throws(() => tuple([strict]).tail(array(strict)).tail(array(strict)), /повторно/);
 		});
 	});
 
@@ -357,9 +351,7 @@ describe('comparison.js', function(){
 		});
 
 		it('one-shot: повторный ext - ошибка', function(){
-			const cmp = struct({a: strict});
-			cmp.ext(strict);
-			assert.throws(() => cmp.ext(strict), /повторно/);
+			assert.throws(() => struct({a: strict}).ext(strict).ext(strict), /повторно/);
 		});
 	});
 

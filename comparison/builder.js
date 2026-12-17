@@ -24,43 +24,56 @@ function tail(start, tailCompare){
 
 
 function extendableComparator(baseKey, baseComparator, methods) {
-	
-	const entries = [[baseKey, baseComparator]];
-
-	const fun = function (a, b) {
-		if (entries.length <= 1) {
-			return baseComparator(a, b);
-		}
-		return CompareStatus.join(
-			entries.map(([key, comparator]) => [key, comparator(a, b)]),
-			{}
-		);
-	};
-
-	fun.entries = entries;
-	
-	fun._killMethods = function(names, referer){
-		names.forEach((name)=>{
-			if(name === referer){
-				fun[name] = function(){throw Error(`Нельзя использовать ${name} повторно!`)};
-			}
-			else{
-				fun[name] = function(){throw Error(`Нельзя использовать ${name} после ${referer}!`)};
-			}
-		});
-	}
-
-	for (const [name, effect] of methods) {
-		fun[name] = function (...args) {
-			effect(fun, ...args);
-			return fun;
-		};
-	}
-
-	return fun;
+    return createComparator(
+        [[baseKey, baseComparator]],
+        {},
+        methods
+    );
 }
 
-
+function createComparator(entries, state, availableMethods, killedMethods) {
+    const fun = function(a, b) {
+        if (entries.length <= 1) {
+            return entries[0][1](a, b);
+        }
+        return CompareStatus.join(
+            entries.map(([key, comparator]) => [key, comparator(a, b)]),
+            {}
+        );
+    };
+    
+    fun.entries = entries; // read-only
+    Object.assign(fun, state); // для обратной совместимости (например, fun._struct)
+    
+    for (const [name, effect] of availableMethods) {
+        fun[name] = function(...args) {
+			const killedMethods = [];
+			const newState = {
+				...state, 
+				entries:entries.slice(0),
+				_killMethods:(names, referer)=>{killedMethods.push(...names)}
+			};
+            const result = effect(newState, ...args);
+            const newEntries = newState.entries;
+            
+			const referer = name;
+            // Фильтруем методы, которые больше недоступны
+            const newAvailableMethods = availableMethods.filter(
+                ([methodName]) => !killedMethods.includes(methodName)
+            )
+			.concat(killedMethods.map((killedName)=>([
+				killedName,
+				function(){
+					throw new Error(killedName === referer ? `Нельзя использовать ${killedName} повторно!` : `Нельзя использовать ${killedName} после ${referer}!`)
+				}
+			])));
+            
+            return createComparator(newEntries, newState, newAvailableMethods);
+        };
+    }
+    
+    return fun;
+}
 
 
 module.exports = {
