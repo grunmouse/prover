@@ -38,7 +38,8 @@ describe('compare-status.js', () => {
 				['y', st(true, 2)]
 			]);
 			ok(res);
-			assert.deepStrictEqual(res.difference, {x: 1, y: 2});
+			assert.deepStrictEqual(res.difference.x.difference, 1);
+			assert.deepStrictEqual(res.difference.y.difference, 2);
 		});
 		it("один не совпал: status false, совпавшие payload'ы собираются наравне с диагностикой", () => {
 			const res = CompareStatus.join([
@@ -46,10 +47,9 @@ describe('compare-status.js', () => {
 				['y', st(false, {actual: 2, expected: 3})]
 			]);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {
-				x: 1,
-				y: {actual: 2, expected: 3}
-			});
+			assert.deepStrictEqual(res.difference.x.difference, 1);
+			assert.deepStrictEqual(res.difference.y.difference, {actual: 2, expected: 3});
+
 		});
 		it('пустой список записей → true и пустой объект, созданный внутри', () => {
 			const res = CompareStatus.join([]);
@@ -60,7 +60,7 @@ describe('compare-status.js', () => {
 			const into = {};
 			const res = CompareStatus.join([['x', st(true, 1)]], into);
 			assert.strictEqual(res.difference, into);
-			assert.deepStrictEqual(into, {x: 1});
+			assert.deepStrictEqual(into.x.difference, 1);
 		});
 		it('into — экземпляр класса: ключи идут собственными свойствами', () => {
 			class Into {
@@ -75,19 +75,19 @@ describe('compare-status.js', () => {
 			], new Into());
 			notOk(res);
 			assert.ok(res.difference instanceof Into);
-			assert.strictEqual(res.difference.x, 1);
-			assert.deepStrictEqual(res.difference.y, {actual: 2, expected: 3});
+			assert.strictEqual(res.difference.x.difference, 1);
+			assert.deepStrictEqual(res.difference.y.difference, {actual: 2, expected: 3});
 		});
 		it('join не инстанцирует класс: за new отвечает вызывающий', () => {
 			class Into {}
 			const res = CompareStatus.join([['x', st(true, 1)]], Into);
 			assert.strictEqual(res.difference, Into);      // класс-функция как контейнер
-			assert.strictEqual(res.difference.x, 1);       // свойство повешено на сам класс
+			assert.strictEqual(res.difference.x.difference, 1);       // свойство повешено на сам класс
 		});
 		it("payload'ы не клонируются", () => {
 			const diagnostic = {actual: 1, expected: 2};
 			const res = CompareStatus.join([['x', st(false, diagnostic)]]);
-			assert.strictEqual(res.difference.x, diagnostic);
+			assert.strictEqual(res.difference.x.difference, diagnostic);
 		});
 	});
 });

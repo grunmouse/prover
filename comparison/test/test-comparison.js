@@ -174,8 +174,8 @@ describe('comparison.js', function(){
 			bad(r);
 			assert.ok('array' in r.difference, 'базовый блок должен быть в join');
 			assert.ok('struct' in r.difference, 'блок struct должен быть в join');
-			assert.strictEqual(r.difference.struct.b.actual, 1);
-			assert.strictEqual(r.difference.struct.b.expected, 2);
+			assert.strictEqual(r.difference.struct.difference.b.difference.actual, 1);
+			assert.strictEqual(r.difference.struct.difference.b.difference.expected, 2);
 		});
 
 		it('ext после struct: числовые индексы не сравниваются в ext повторно', function(){
@@ -184,8 +184,8 @@ describe('comparison.js', function(){
 			const r = array(strict).struct({b: strict}).ext(strict)(a, b);
 			bad(r);
 			assert.ok('ext' in r.difference, 'блок ext должен быть в join');
-			assert.ok(!('0' in r.difference.ext.common),
-				'индексы не должны попадать в ext - их сравнивает база');
+			let common = new Map(r.difference.ext.common)
+			assert.ok(!common.has(0) && !common.has('0'), 'индексы не должны попадать в ext - их сравнивает база');
 		});
 
 		it('one-shot: struct нельзя вызвать повторно', function(){
@@ -260,8 +260,8 @@ describe('comparison.js', function(){
 			const r = tuple([strict, strict])([1, 2], [1, 9]);
 			bad(r);
 			assert.ok(Array.isArray(r.difference), 'tuple даёт массив');
-			assert.strictEqual(r.difference[1].actual, 2);
-		});
+			assert.strictEqual(r.difference[1].difference.actual, 2);
+		});                                          
 
 		it('равные - успех', function(){
 			const r = tuple([strict, strict])([1, 2], [1, 2]);
@@ -274,7 +274,7 @@ describe('comparison.js', function(){
 			bad(r);
 			assert.ok('tuple' in r.difference);
 			assert.ok('tail' in r.difference);
-			assert.deepStrictEqual(stat(r.difference.tail), ['common','deleted','added']);
+			assert.deepStrictEqual(stat(r.difference.tail.difference), ['common','deleted','added']);
 		});
 
 		it('ext после tail: индексы исключены из ext', function(){
@@ -283,8 +283,8 @@ describe('comparison.js', function(){
 			const r = tuple([strict]).tail(array(strict)).ext(strict)(a, b);
 			bad(r);
 			assert.ok('ext' in r.difference);
-			assert.ok(!('0' in r.difference.ext.common),
-				'индексы не должны попадать в ext');
+			let common = new Map(r.difference.ext.common)
+			assert.ok(!common.has(0) && !common.has('0'), 'индексы не должны попадать в ext - их сравнивает база');
 		});
 
 		it('ext без struct: индексы всё равно исключены', function(){
@@ -292,8 +292,9 @@ describe('comparison.js', function(){
 			const b = [9]; b.x = 6;
 			const r = tuple([strict]).ext(strict)(a, b);
 			bad(r);
-			assert.ok(!('0' in r.difference.ext.common));
-			assert.strictEqual(r.difference.ext.common.x.actual, 5);
+			let common = new Map(r.difference.ext.difference.common)
+			assert.ok(!common.has(0) && !common.has('0'), 'индексы не должны попадать в ext - их сравнивает база');
+			assert.strictEqual(common.get('x').difference.actual, 5);
 		});
 
 		it('one-shot: повторный tail - ошибка', function(){
@@ -305,7 +306,8 @@ describe('comparison.js', function(){
 		it('словарь: различие в значении попадает в common', function(){
 			const r = object(strict)({a: 1, b: 2}, {a: 1, b: 3});
 			bad(r);
-			assert.strictEqual(r.difference.common.b.actual, 2);
+			let common = new Map(r.difference.common)
+			assert.strictEqual(common.get('b').difference.actual, 2);
 			assert.strictEqual(Object.keys(r.difference.added).length, 0);
 			assert.strictEqual(Object.keys(r.difference.deleted).length, 0);
 		});
@@ -313,14 +315,16 @@ describe('comparison.js', function(){
 		it('added - ключи из первого аргумента', function(){
 			const r = object(strict)({x: 1}, {});
 			bad(r);
-			assert.strictEqual(r.difference.added.x, 1);
+			let added = new Map(r.difference.added)
+			assert.strictEqual(added.get('x'), 1);
 			assert.strictEqual(Object.keys(r.difference.deleted).length, 0);
 		});
 
 		it('deleted - ключи из второго аргумента', function(){
 			const r = object(strict)({}, {y: 2});
 			bad(r);
-			assert.strictEqual(r.difference.deleted.y, 2);
+			let deleted = new Map(r.difference.deleted)
+			assert.strictEqual(deleted.get('y'), 2);
 		});
 
 		it('равные словари - успех', function(){
@@ -332,7 +336,7 @@ describe('comparison.js', function(){
 		it('база: payload плоский, ключ - имя поля (shortcut)', function(){
 			const r = struct({a: strict})({a: 1}, {a: 2});
 			bad(r);
-			assert.strictEqual(r.difference.a.actual, 1);
+			assert.strictEqual(r.difference.a.difference.actual, 1);
 			assert.ok(!('struct' in r.difference), 'без модификаторов обёртки быть не должно');
 		});
 
@@ -345,9 +349,11 @@ describe('comparison.js', function(){
 			bad(r);
 			assert.ok('struct' in r.difference);
 			assert.ok('ext' in r.difference);
-			assert.strictEqual(r.difference.struct.a.actual, 1);
-			assert.strictEqual(r.difference.ext.common.c.actual, 3);
-			assert.ok(!('a' in r.difference.ext.common), 'a объявлена в struct');
+			assert.strictEqual(r.difference.struct.difference.a.difference.actual, 1);
+			
+			let extCommon = new Map(r.difference.ext.difference.common);
+			assert.strictEqual(extCommon.get('c').difference.actual, 3);
+			assert.ok(!extCommon.has('a'), 'a объявлена в struct');
 		});
 
 		it('one-shot: повторный ext - ошибка', function(){
@@ -363,21 +369,19 @@ describe('comparison.js', function(){
 		it('различие значения попадает в common', function(){
 			const r = map(strict)(new Map([['x', 1]]), new Map([['x', 2]]));
 			bad(r);
-			assert.strictEqual(r.difference.common.get('x').actual, 1);
+			assert.strictEqual(new Map(r.difference.common).get('x').difference.actual, 1);
 		});
 
 		it('added - ключи из первого аргумента', function(){
 			const r = map(strict)(new Map([['x', 1], ['y', 3]]), new Map([['x', 1]]));
 			bad(r);
-			assert.ok(r.difference.added instanceof Map);
-			assert.strictEqual(r.difference.added.get('y'), 3);
+			assert.strictEqual(new Map(r.difference.added).get('y'), 3);
 		});
 
 		it('deleted - ключи из второго аргумента', function(){
 			const r = map(strict)(new Map(), new Map([['z', 2]]));
 			bad(r);
-			assert.ok(r.difference.deleted instanceof Map);
-			assert.strictEqual(r.difference.deleted.get('z'), 2);
+			assert.strictEqual(new Map(r.difference.deleted).get('z'), 2);
 		});
 
 		it('struct: свойства Map сравниваются отдельно от элементов', function(){
@@ -386,7 +390,7 @@ describe('comparison.js', function(){
 			const r = map(strict).struct({meta: strict})(m1, m2);
 			bad(r);
 			assert.ok('map' in r.difference, 'базовый блок должен быть под ключом map');
-			assert.strictEqual(r.difference.struct.meta.actual, 5);
+			assert.strictEqual(r.difference.struct.difference.meta.difference.actual, 5);
 		});
 	});
 

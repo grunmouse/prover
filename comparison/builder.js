@@ -2,7 +2,7 @@
 const CompareStatus = require('./compare-status.js');
 
 
-const {propsByKeys} = require('./utils.js');
+const {propsByKeys, structStatus} = require('./utils.js');
 
 
 function ext(extItemCompare){
@@ -24,11 +24,15 @@ function tail(start, tailCompare){
 
 
 function extendableComparator(baseKey, baseComparator, methods) {
-    return createComparator(
+    const fun = createComparator(
         [[baseKey, baseComparator]],
         {},
         methods
     );
+	
+	fun.argtype = baseComparator.argtype;
+	
+	return fun;
 }
 
 function createComparator(entries, state, availableMethods, killedMethods) {
@@ -36,10 +40,9 @@ function createComparator(entries, state, availableMethods, killedMethods) {
         if (entries.length <= 1) {
             return entries[0][1](a, b);
         }
-        return CompareStatus.join(
-            entries.map(([key, comparator]) => [key, comparator(a, b)]),
-            {}
-        );
+		const difference = entries.map(([key, comparator]) => [key, comparator(a, b)]);
+		const cmpStatus = structStatus(difference);
+		return new CompareStatus(cmpStatus, Object.fromEntries(difference));
     };
     
     fun.entries = entries; // read-only
@@ -75,9 +78,58 @@ function createComparator(entries, state, availableMethods, killedMethods) {
     return fun;
 }
 
+function isIndex(over, min=0, integer=true){
+	return (key)=>{
+		key = +key;
+		return !isNaN(key) && key<over && key>=min && (!integer || Number.isInteger(key));
+	};
+}
+
+function notIsIndex(over, min=0, integer=true){
+	return (key)=>{
+		key = +key;
+		return isNaN(key) || key>=over || key<min || (integer && !Number.isInteger(key));
+	};
+}
+
+
+/** 
+ * Создаёт функцию, получающую для данного объекта все свойства, кроме вошедших в структуру или элементов массива
+ * @param struct : Object - структура, ключи которой не перечисляются
+ * @param notIndex : Boolean - признак не перечислять числовые индексы в массивоподобных объектах
+ */
+function extKeysGetter(struct, notIndex){
+	let filter;
+	if(struct){
+		if(notIndex){
+			filter = (a)=>{
+				const notIndex = notIsIndex(a.length, 0);
+				return (key)=>(notIndex(key) && !struct.hasOwnProperty(key));
+			};
+		}
+		else{
+			filter = ()=>(key)=>(!struct.hasOwnProperty(key));
+		}
+		
+	}
+	else{
+		if(notIndex){
+			filter = (a)=>(notIsIndex(a.length, 0));
+		}
+		else{
+			filter = ()=>()=>(true);
+		}
+	}
+
+	let getExtKeys = (a)=>Object.keys(a).filter(filter(a));
+	
+	return getExtKeys;
+}
+
 
 module.exports = {
 	extendableComparator,
 	ext,
-	tail
+	tail,
+	extKeysGetter
 };
