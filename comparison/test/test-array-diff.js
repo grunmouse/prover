@@ -2,9 +2,19 @@
 
 
 const assert = require('assert');
-const { arrayDiff, smallArrayDiff, sortedArrayDiff, arrayParallelDiff, arrayStatus } = require('../array-diff.js');
+const { arrayDiff, smallArrayDiff, sortedArrayDiff, arrayParallelDiff } = require('../array-diff.js');
 const { strict, byFunction} = require('../cmp-primitives.js');
 const CompareStatus = require('../compare-status.js');
+const {
+	CombineDifference, 
+	ChunkedDifference,
+	DictDifference,
+	SetDifference,
+	StructDifference,
+	TupleDifference,
+	SimpleDifference,
+	NoDifference
+} = require('../difference.js');
 
 function mulberry32(seed){
 	let state = seed;
@@ -19,8 +29,8 @@ function mulberry32(seed){
 
 const byTag = byFunction((a,b)=>(a.tag === b.tag));
 
-const wrapCmp = (status)=>(a)=>(new CompareStatus(status, a));
-const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? a.difference: a);
+const wrapCmp = (status)=>(a)=>(new CompareStatus(status, (a && a.isDifference) ? a : new NoDifference(a)));
+const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? (a.difference instanceof NoDifference ? a.difference.value : a.difference): a);
 
 describe('smallArrayDiff', () => {
 
@@ -258,16 +268,16 @@ describe('arrayParallelDiff', () => {
 	it('полное несовпадение — один difference, по диагностике на позицию', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [7, 8, 9], strict),
 			[{status: 'difference', value: [
-				{actual: 1, expected: 7},
-				{actual: 2, expected: 8},
-				{actual: 3, expected: 9}
+				new SimpleDifference(1, 7),
+				new SimpleDifference(2, 8),
+				new SimpleDifference(3, 9)
 			].map(wrapCmp(false))}]);
 	});
 
 	it('чередование статусов: common / difference / common', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [1, 9, 3], strict),
 			[{status: 'common', value: [1].map(wrapCmp(true))},
-			 {status: 'difference', value: [{actual: 2, expected: 9}].map(wrapCmp(false))},
+			 {status: 'difference', value: [new SimpleDifference(2, 9)].map(wrapCmp(false))},
 			 {status: 'common', value: [3].map(wrapCmp(true))}]);
 	});
 
@@ -289,8 +299,8 @@ describe('arrayParallelDiff', () => {
 	it('переход difference → added: блоки не склеиваются', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [9, 9], strict),
 			[{status: 'difference', value: [
-				{actual: 1, expected: 9},
-				{actual: 2, expected: 9}
+				new SimpleDifference(1, 9),
+				new SimpleDifference(2, 9)
 			].map(wrapCmp(false))}, {status: 'added', value: [3]}]);
 	});
 
@@ -324,29 +334,3 @@ describe('arrayParallelDiff', () => {
 	});
 });
 
-
-describe('arrayStatus', () => {
-
-	it('[] и одиночный common — истина', () => {
-		assert.strictEqual(arrayStatus([]), true);
-		assert.strictEqual(arrayStatus([{status: 'common', value: [1]}]), true);
-	});
-
-	it('added, deleted, difference — ложь', () => {
-		assert.strictEqual(arrayStatus([{status: 'added', value: [1]}]), false);
-		assert.strictEqual(arrayStatus([{status: 'deleted', value: [1]}]), false);
-		assert.strictEqual(arrayStatus([{status: 'difference', value: [{actual: 1, expected: 2}]}]), false);
-	});
-
-	it('несколько блоков — ложь, даже если первый common', () => {
-		assert.strictEqual(arrayStatus([
-			{status: 'common', value: [1]},
-			{status: 'added', value: [2]}
-		]), false);
-	});
-
-	it('undefined и null — фальшь, но не строго false (текущее поведение)', () => {
-		assert.ok(!arrayStatus(undefined));
-		assert.ok(!arrayStatus(null));
-	});
-});

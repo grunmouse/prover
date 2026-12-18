@@ -304,7 +304,5 @@ module.exports = {
 	arrayDiff,
 	sortedArrayDiff,
 	arrayParallelDiff,
-	smallArrayDiff,
-	
-	arrayStatus
+	smallArrayDiff
 };

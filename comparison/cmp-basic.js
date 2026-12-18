@@ -2,13 +2,6 @@
 const CompareStatus = require('./compare-status.js');
 
 const {
-	propsByKeys,
-	mapItemsByKeys,
-	arrayStatus,
-	structStatus
-} = require('./utils.js'); 
-
-const {
 	textDiff,
 	stringParallelDiff
 } = require('./text-diff.js');
@@ -17,6 +10,22 @@ const {setDiff} = require('./set-diff.js');
 
 const {strict} = require('./cmp-primitives.js');
 
+const {
+	CombineDifference, 
+	ChunkedDifference,
+	DictDifference,
+	SetDifference,
+	StructDifference,
+	TupleDifference,
+	SimpleDifference
+} = require('./difference.js');
+
+const {
+	propsByKeys,
+	mapItemsByKeys,
+	arrayStatus,
+	structStatus
+} = require('./utils.js');
 
 
 function text(a, b){
@@ -26,7 +35,7 @@ function text(a, b){
 	let diff = textDiff(a, b);
 	let status = arrayStatus(diff);
 	
-	return new CompareStatus(status, diff);
+	return new CompareStatus(status, new ChunkedDifference(diff, 'string'));
 }
 text.argtype = "string";
 
@@ -38,7 +47,7 @@ function stringParallel(a, b){
 	let diff = stringParallelDiff(a, b);
 	let status = arrayStatus(diff);
 	
-	return new CompareStatus(status, diff);
+	return new CompareStatus(status, new ChunkedDifference(diff, 'string'));
 	
 }
 stringParallel.argtype = "string";
@@ -49,7 +58,7 @@ function cmpStruct(struct){
 		const entries = fields.map(([key, compare]) => [key, compare(a[key], b[key])]);
 		const status = structStatus(entries);
 	
-		return new CompareStatus(status, Object.fromEntries(entries));
+		return new CompareStatus(status, new StructDifference(entries));
 	}
 	fun.argtype = "object";
 	return fun;
@@ -73,27 +82,24 @@ function cmpArray(itemCompare, diffMethod){
 		}
 		let status = arrayStatus(diff);
 		
-		return new CompareStatus(status, diff);
+		return new CompareStatus(status, new ChunkedDifference(diff));
 	}
 	fun.argtype = "array";
 	return fun;
 }
 
 function cmpTuple(struct){
-	const fields = struct.map((value, i)=>([i, value]));
 	let fun = function tuple_array(a, b){
 		const diff = struct.map((compare, i)=>(compare(a[i], b[i])));
 		
 		const status = diff.every(a=>(a.status));
 	
-		return new CompareStatus(status, diff);		
+		return new CompareStatus(status, new TupleDifference(diff));		
 	}
 	fun.argtype = "array";
 
 	return fun;
 }
-
-
 
 function cmpMap(itemCompare){
 	let fun = function(a, b){
@@ -110,7 +116,7 @@ function cmpSet(a, b){
 	
 	let status = (diff.added.size === 0) && (diff.deleted.size === 0);
 	
-	return new CompareStatus(status, diff);
+	return new CompareStatus(status, new SetDifference(diff));
 }
 
 cmpSet.argtype = "Set";
@@ -120,10 +126,10 @@ function cmpConstructor(a, b){
 	const sameConstructor = a.constructor === b.constructor;
 	return new CompareStatus(
 		sameConstructor,
-		{
-			actual: a.constructor.name || 'Anonymous',
-			expected: b.constructor.name || 'Anonymous'
-		}
+		new SimpleDifference(
+			a.constructor.name || 'Anonymous',
+			b.constructor.name || 'Anonymous'
+		)
 	);
 }
 cmpConstructor.argtype = 'object';

@@ -13,6 +13,7 @@
 const assert = require('assert');
 const CompareStatus = require('../compare-status.js');
 const { strict, ignore, approxNumber, byFunction } = require('../cmp-primitives.js');
+const {SimpleDifference, NoDifference} = require('../difference.js');
 
 const ok = r => assert.strictEqual(+r, 1);
 const notOk = r => assert.strictEqual(+r, 0);
@@ -23,13 +24,13 @@ describe('cmp-primitives.js', () => {
 		it('равные примитивы → true, difference — значение (не объект-диагностика)', () => {
 			const res = strict(1, 1);
 			ok(res);
-			assert.strictEqual(res.difference, 1);
+			assert.strictEqual(res.difference.value, 1);
 		});
 		it('равные объекты → true, difference — сам объект', () => {
 			const o = {};
 			const res = strict(o, o);
 			ok(res);
-			assert.strictEqual(res.difference, o);
+			assert.strictEqual(res.difference.value, o);
 		});
 		it('результат — CompareStatus', () => {
 			assert.ok(strict(1, 1) instanceof CompareStatus);
@@ -37,12 +38,12 @@ describe('cmp-primitives.js', () => {
 		it('различие → {actual, expected}, статус false', () => {
 			const res = strict(1, 2);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: 1, expected: 2});
+			assert.deepStrictEqual(res.difference, new SimpleDifference(1, 2));
 		});
 		it('нет коэрции типов: строка и число различны', () => {
 			const res = strict('1', 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: '1', expected: 1});
+			assert.deepStrictEqual(res.difference, new SimpleDifference('1', 1));
 		});
 		it('0 и false различны', () => {
 			notOk(strict(0, false));
@@ -53,12 +54,12 @@ describe('cmp-primitives.js', () => {
 		it('NaN равен NaN (проверка по Number.isNaN)', () => {
 			const res = strict(NaN, NaN);
 			ok(res);
-			assert.ok(Number.isNaN(res.difference));
+			assert.ok(Number.isNaN(res.difference.value));
 		});
 		it('undefined равен undefined', () => {
 			const res = strict(undefined, undefined);
 			ok(res);
-			assert.strictEqual(res.difference, undefined);
+			assert.strictEqual(res.difference.value, undefined);
 		});
 		it('argtype "any"', () => assert.strictEqual(strict.argtype, 'any'));
 	});
@@ -69,12 +70,12 @@ describe('cmp-primitives.js', () => {
 			ok(ignore(undefined, undefined));
 		});
 		it('payload — expected-значение (b), без маркера "ignored"', () => {
-			assert.strictEqual(ignore(1, 2).difference, 2);
+			assert.strictEqual(ignore(1, 2).difference.value, 2 );
 		});
 		it('значение может отсутствовать: payload undefined, статус всё равно true', () => {
 			const res = ignore(1, undefined);
 			ok(res);
-			assert.strictEqual(res.difference, undefined);
+			assert.strictEqual(res.difference.value, undefined);
 		});
 		it('argtype "any", не фабрика', () => {
 			assert.strictEqual(ignore.argtype, 'any');
@@ -94,27 +95,27 @@ describe('cmp-primitives.js', () => {
 			// 0.1 + 0.2 === 0.30000000000000004 — тот самый случай, ради которого всё начиналось
 			const res = near(0.1 + 0.2, 0.3);
 			ok(res);
-			assert.strictEqual(res.difference, 0.3);
+			assert.strictEqual(res.difference.value, 0.3);
 		});
 		it('вне допуска → {actual, expected, eps}', () => {
 			const res = near(0.3, 0.4);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: 0.3, expected: 0.4, eps: 1e-9});
+			assert.deepStrictEqual(res.difference, new SimpleDifference(0.3, 0.4, {eps: 1e-9}));
 		});
 		it('граница исключена: |a-b| === eps → не совпало', () => {
 			const res = approxNumber(1)(0, 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: 0, expected: 1, eps: 1});
+			assert.deepStrictEqual(res.difference, new SimpleDifference( 0, 1, {eps: 1}));
 		});
 		it('NaN не совпадает ни с чем конечным', () => {
 			const res = near(NaN, 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: NaN, expected: 1, eps: 1e-9});
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(NaN, 1, {eps: 1e-9}));
 		});
 		it('eps = 0 отключает допуск полностью: даже равные дают mismatch', () => {
 			const res = approxNumber(0)(5, 5);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: 5, expected: 5, eps: 0});
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(5, 5, {eps: 0}));
 		});
 	});
 
@@ -122,12 +123,12 @@ describe('cmp-primitives.js', () => {
 		it('предикат true → статус true, payload — expected (b)', () => {
 			const res = byFunction(() => true)(1, 2);
 			ok(res);
-			assert.strictEqual(res.difference, 2);
+			assert.strictEqual(res.difference.value, 2);
 		});
 		it('предикат false → {actual, expected}', () => {
 			const res = byFunction(() => false)(1, 2);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, {actual: 1, expected: 2});
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(1, 2));
 		});
 		it('предикат получает пару (a, b) в этом порядке', () => {
 			ok(byFunction((a, b) => a < b)(1, 2));

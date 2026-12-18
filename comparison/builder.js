@@ -1,6 +1,7 @@
 
 const CompareStatus = require('./compare-status.js');
 
+const {strict} = require('./cmp-primitives.js');
 
 const {propsByKeys, structStatus} = require('./utils.js');
 
@@ -35,8 +36,12 @@ function extendableComparator(baseKey, baseComparator, methods) {
 	return fun;
 }
 
-function createComparator(entries, state, availableMethods, killedMethods) {
+function createComparator(entries, state, availableMethods) {
     const fun = function(a, b) {
+		let pre = strict(a, b);
+		if(+pre){
+			return pre;
+		}
         if (entries.length <= 1) {
             return entries[0][1](a, b);
         }

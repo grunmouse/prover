@@ -3,6 +3,8 @@
 const {setDiff} = require('./set-diff.js');
 
 const CompareStatus = require('./compare-status.js');
+const {DictDifference} = require('./difference.js');
+
 
 function structStatus(entries){
 	let status = true;
@@ -17,7 +19,7 @@ function structStatus(entries){
  * Универсальная функция сравнения по ключам.
  * Возвращает результат, где added, deleted и common — это массивы entries [[key, value], ...]
  */
-function differenceDictByKeys(a, b, aKeys, bKeys, itemCompare, getValue) {
+function differenceDictByKeys(a, b, aKeys, bKeys, itemCompare, getValue, type) {
     let { added, deleted, common } = setDiff(aKeys, bKeys);
 
     let addedEntries = [...added].map(key => [key, getValue(a, key)]);
@@ -34,11 +36,11 @@ function differenceDictByKeys(a, b, aKeys, bKeys, itemCompare, getValue) {
 
     return new CompareStatus(
         status && +cmpCommon,
-        {
+        new DictDifference({
             added: addedEntries,
             deleted: deletedEntries,
             common: commonEntries
-        }
+        }, type)
     );
 }
 
@@ -57,7 +59,7 @@ function mapItemsByKeys(a, b, aKeys, bKeys, itemCompare) {
 }
 
 function arrayStatus(diff){
-	return diff && (diff.length === 0 || diff.length === 1 && diff[0].status === 'common');
+	return diff && (diff.every(a=>(a.status==='common')));
 }
 
 

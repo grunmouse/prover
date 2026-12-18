@@ -19,46 +19,26 @@ class CompareStatus{
 		return this.status;
 	}
 	
-	static unwrap(cmp){
-		if(cmp instanceof this){
-			return cmp.difference;
-		}
-		else{
-			throw new TypeError('Argument is not CompareStatus');
-		}
-	}
-	
 	getPath(path){
 		if(typeof path === 'string'){
 			path = path.split('.');
 		}
-		
-		let diff = this.difference;
-		
-		if(path.length === 0){
-			return diff;
+		else if(!Array.isArray(path)){
+			path = [path];
 		}
 		
-		if(diff == null){
+		if(path.length === 0){
+			return this;
+		}
+
+		let diff = this.difference;
+		
+		
+		if(diff == null || !diff.isDifference){
 			throw new RangeError('Incorrect path ' + JSON.stringify(path));
 		}
 		
-		let next, key = path[0];
-		if(diff instanceof Map){
-			next = diff.get(key);
-		}
-		else if(isMapEntries(diff)){
-			next = diff.find(([k, value])=>(k===key));
-			if(next){
-				next = next[1];
-			}
-		}
-		else if(typeof diff === 'object'){
-			next = diff[key];
-		}
-		else{
-			throw new RangeError('Incorrect path ' + JSON.toString(path));
-		}
+		let next = diff.get(path[0]);
 		
 		if(next instanceof CompareStatus){
 			return next.getPath(path.slice(1));
@@ -67,7 +47,7 @@ class CompareStatus{
 			return next;
 		}
 		else{
-			throw new RangeError('Incorrect path ' + JSON.toString(path));
+			throw new RangeError('Incorrect path ' + JSON.stringify(path));
 		}
 	}
 }

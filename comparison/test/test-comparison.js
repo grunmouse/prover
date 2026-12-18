@@ -15,9 +15,7 @@ const {
 
 	map,
 
-	set,
-
-	joinComparator
+	set
 } = require('../comparison.js');
 
 const CompareStatus = require('../compare-status.js');

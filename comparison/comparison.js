@@ -23,7 +23,7 @@ const {
 	cmpMap,
 	cmpSet,
 	cmpConstructor
-} = require('./base-comparators.js');
+} = require('./cmp-basic.js');
 
 const {
 	extendableComparator,
@@ -32,18 +32,29 @@ const {
 	extKeysGetter
 } = require('./builder.js');
 
+function Object_map(obj, mapper){
+	const akk = {};
+	for(let [key, value] of Object.entries(obj)){
+		akk[key] = mapper(value);
+	}
+	return akk;
+}
 
 /**
  * Стандартные методы расширения
  */
 const methods_struct_ext = (notIndex=false)=> ([
 	['struct', (state, fields)=>{
+		fields = Object_map(fields, CompareStatus.ensureComparator);
+		
 		state.entries.push(['struct', cmpStruct(fields)]);
 		state._struct = fields;
 		
 		state._killMethods(['struct'], 'struct');
 	}],
 	['ext', (state, extItemComparator)=>{
+		extItemComparator = CompareStatus.ensureComparator(extItemComparator);
+	
 		let getExtKeys = extKeysGetter(state._struct, notIndex);
 		
 		let extCompatator = ext(extItemComparator)(getExtKeys);
@@ -62,14 +73,20 @@ const methods_constructor = [
 ];
 
 function object(itemCompare){
+	itemCompare = CompareStatus.ensureComparator(itemCompare);
+	
 	let fun = extendableComparator('ext', cmpDict(itemCompare), methods_constructor );
 	return fun;
 }
 
 function struct(fields){
+	fields = Object_map(fields, CompareStatus.ensureComparator);
+	
 	let fun = extendableComparator('struct', cmpStruct(fields),
 		[
 			['ext', (state, extItemComparator)=>{
+				extItemComparator = CompareStatus.ensureComparator(extItemComparator);
+				
 				let getExtKeys = extKeysGetter(fields, false);
 				
 				let extCompatator = ext(extItemComparator)(getExtKeys);
@@ -86,6 +103,8 @@ function struct(fields){
 }
 
 function array(itemCompare, diffMethod){
+	itemCompare = CompareStatus.ensureComparator(itemCompare);
+	
 	let fun = extendableComparator('array', cmpArray(itemCompare, diffMethod || arrayDiff), methods_struct_ext(true).concat(methods_constructor) );
 	return fun;
 }
@@ -99,9 +118,13 @@ function sortedArray(itemCompare, itemSorter){
 }
 
 function tuple(fields){
+	fields = fields.map(CompareStatus.ensureComparator);
+
 	let fun = extendableComparator('tuple', cmpTuple(fields),
 		[
 			['tail', (state, tailCompare)=>{
+				tailCompare = CompareStatus.ensureComparator(tailCompare);
+				
 				state.entries.push(['tail', tail(fields.length, tailCompare)]);
 				
 				state._killMethods(['tail'], 'tail');
@@ -116,6 +139,8 @@ function tuple(fields){
 const set = extendableComparator('set', cmpSet, methods_struct_ext().concat(methods_constructor));
 
 function map(itemCompare){
+	itemCompare = CompareStatus.ensureComparator(itemCompare);
+	
 	let fun = extendableComparator('map', cmpMap(itemCompare), methods_struct_ext().concat(methods_constructor));
 	return fun;
 }
