@@ -32,10 +32,10 @@ const {
 	extKeysGetter
 } = require('./builder.js');
 
-function Object_map(obj, mapper){
+function Reflect_map(obj, mapper){
 	const akk = {};
-	for(let [key, value] of Object.entries(obj)){
-		akk[key] = mapper(value);
+	for(let key of Reflect.ownKeys(obj)){
+		akk[key] = mapper(obj[key], key);
 	}
 	return akk;
 }
@@ -45,7 +45,7 @@ function Object_map(obj, mapper){
  */
 const methods_struct_ext = (notIndex=false)=> ([
 	['struct', (state, fields)=>{
-		fields = Object_map(fields, CompareStatus.ensureComparator);
+		fields = Reflect_map(fields, CompareStatus.ensureComparator);
 		
 		state.entries.push(['struct', cmpStruct(fields)]);
 		state._struct = fields;
@@ -80,7 +80,7 @@ function object(itemCompare){
 }
 
 function struct(fields){
-	fields = Object_map(fields, CompareStatus.ensureComparator);
+	fields = Reflect_map(fields, CompareStatus.ensureComparator);
 	
 	let fun = extendableComparator('struct', cmpStruct(fields),
 		[

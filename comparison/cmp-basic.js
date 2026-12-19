@@ -53,7 +53,7 @@ function stringParallel(a, b){
 stringParallel.argtype = "string";
 
 function cmpStruct(struct){
-	const fields = Object.entries(struct);
+	const fields = Reflect.ownKeys(struct).map((key)=>([key, struct[key]));
 	let fun = function(a, b){
 		const entries = fields.map(([key, compare]) => [key, compare(a[key], b[key])]);
 		const status = structStatus(entries);
@@ -66,7 +66,7 @@ function cmpStruct(struct){
 
 function cmpDict(itemCompare){
 	let fun = function dict_object(a, b){
-		let aKey = Object.keys(a), bKey = Object.keys(b);
+		let aKey = Reflect.ownKeys(a), bKey = Reflect.ownKeys(b);
 
 		return propsByKeys(a, b, aKey, bKey, itemCompare);
 	}
@@ -123,6 +123,8 @@ cmpSet.argtype = "Set";
 
 
 function cmpConstructor(a, b){
+	if (a == null || b == null) return strict(a, b);
+	
 	const sameConstructor = a.constructor === b.constructor;
 	return new CompareStatus(
 		sameConstructor,

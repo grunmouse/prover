@@ -1,5 +1,6 @@
 
 const CompareStatus = require('./compare-status.js');
+const {CombineDifference} = require('./difference.js');
 
 const {strict} = require('./cmp-primitives.js');
 
@@ -47,7 +48,7 @@ function createComparator(entries, state, availableMethods) {
         }
 		const difference = entries.map(([key, comparator]) => [key, comparator(a, b)]);
 		const cmpStatus = structStatus(difference);
-		return new CompareStatus(cmpStatus, Object.fromEntries(difference));
+		return new CompareStatus(cmpStatus, new CombineDifference(difference));
     };
     
     fun.entries = entries; // read-only
@@ -106,14 +107,15 @@ function notIsIndex(over, min=0, integer=true){
 function extKeysGetter(struct, notIndex){
 	let filter;
 	if(struct){
+		let structKeys = new Set(Reflect.ownKeys(struct));
 		if(notIndex){
 			filter = (a)=>{
-				const notIndex = notIsIndex(a.length, 0);
-				return (key)=>(notIndex(key) && !struct.hasOwnProperty(key));
+				const isNotIndex = notIsIndex(a.length, 0);
+				return (key)=>(isNotIndex(key) && !structKeys.has(key));
 			};
 		}
 		else{
-			filter = ()=>(key)=>(!struct.hasOwnProperty(key));
+			filter = ()=>(key)=>(!structKeys.has(key));
 		}
 		
 	}
@@ -126,7 +128,7 @@ function extKeysGetter(struct, notIndex){
 		}
 	}
 
-	let getExtKeys = (a)=>Object.keys(a).filter(filter(a));
+	let getExtKeys = (a)=>Reflect.ownKeys(a).filter(filter(a));
 	
 	return getExtKeys;
 }

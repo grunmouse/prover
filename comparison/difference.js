@@ -45,7 +45,7 @@ class SetDifference extends BaseSetDifference{
 
 class DictDifference extends BaseSetDifference{
 	constructor(parts){
-		super(parts, 'Set');
+		super(parts, 'object');
 	}
 }
 
@@ -95,7 +95,7 @@ class NoDifference{
 		}
 	}
 	
-	get(){
+	get(key){
 		return this[key];
 	}
 }
