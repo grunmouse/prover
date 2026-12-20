@@ -4,7 +4,7 @@ const {SimpleDifference, NoDifference} = require('./difference.js');
 
 function strict(a, b){
 	let status = a === b || Number.isNaN(a) && Number.isNaN(b) ;
-	let diff = status ? new NoDifference(b) : new SimpleDifference(a, b);
+	let diff = status ? new NoDifference(b, 'strict') : new SimpleDifference(a, b, 'strict');
 	return new CompareStatus(status, diff);
 }
 CompareStatus.markTrusted(strict);
@@ -19,7 +19,7 @@ ignore.argtype = "any";
 function approxNumber(eps){
 	let fun = function approx_number(a, b){
 		let status = Math.abs(a-b)<eps;
-		let diff = status ? new NoDifference(b, 'number') : new SimpleDifference(a, b, {eps});
+		let diff = status ? new NoDifference(b, 'approx', {eps}) : new SimpleDifference(a, b, 'approx', {eps});
 		return new CompareStatus(status, diff);
 	};
 	CompareStatus.markTrusted(fun);
@@ -28,13 +28,13 @@ function approxNumber(eps){
 	
 }
 
-function byFunction(condition, argtype="any"){
+function byFunction(condition, type="custom", argtype="any"){
 	let fun = function compare(a, b){
 		let status = condition(a, b);
 		if(typeof status === "undefined"){
 			throw new TypeError('byFunction: предикат не вернул значение (забыт return?)');
 		}
-		let diff = !!status ? new NoDifference(b) : new SimpleDifference(a, b);
+		let diff = !!status ? new NoDifference(b, type) : new SimpleDifference(a, b, type);
 		return new CompareStatus(status, diff);
 	}
 	CompareStatus.markTrusted(fun);

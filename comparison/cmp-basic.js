@@ -36,27 +36,27 @@ function trivialCompare(a, b, type){
 		return new CompareStatus(true, new NoDifference(b, type));
 	}
 	if(typeof a !== typeof b){
-		return new CompareStatus(false, new SimpleDifference(a, b));
+		return new CompareStatus(false, new SimpleDifference(a, b, type));
 	}
 
 	if(typeof a === 'function'){
-		return new CompareStatus(false, new SimpleDifference(a, b, {reason:'function'}));
+		return new CompareStatus(false, new SimpleDifference(a, b, type,{reason:'function'}));
 	}
 	if(typeof a === 'object'){
 		if(a === null || b === null){
-			return a===b ? new CompareStatus(true, new NoDifference(b, type)) : new CompareStatus(false, new SimpleDifference(a, b));
+			return a===b ? new CompareStatus(true, new NoDifference(b, type)) : new CompareStatus(false, new SimpleDifference(a, b, type));
 		}
 		
 		if (a instanceof Date && b instanceof Date) {
 			if (a.getTime() !== b.getTime()) {
-				return new CompareStatus(false, new SimpleDifference(a, b, { reason: 'date_mismatch' }));
+				return new CompareStatus(false, new SimpleDifference(a, b, type, { reason: 'date_mismatch' }));
 			}
 			return new CompareStatus(true, new NoDifference(a, type)); // Даты равны
 		}
 
 		if (a instanceof RegExp && b instanceof RegExp) {
 			if (a.source !== b.source || a.flags !== b.flags) {
-				return new CompareStatus(false, new SimpleDifference(a, b, { reason: 'regexp_mismatch' }));
+				return new CompareStatus(false, new SimpleDifference(a, b, type, { reason: 'regexp_mismatch' }));
 			}
 			return new CompareStatus(true, new NoDifference(a, type)); // Регулярки равны
 		}

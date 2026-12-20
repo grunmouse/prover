@@ -29,7 +29,7 @@ function mulberry32(seed){
 
 const byTag = byFunction((a,b)=>(a.tag === b.tag));
 
-const wrapCmp = (status)=>(a)=>(new CompareStatus(status, (a && a.isDifference) ? a : new NoDifference(a)));
+const wrapCmp = (status, type="strict")=>(a)=>(new CompareStatus(status, (a && a.isDifference) ? a : new NoDifference(a, type)));
 const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? (a.difference instanceof NoDifference ? a.difference.value : a.difference): a);
 
 const indexes = (newIndex, oldIndex)=>({oldIndex, newIndex});
@@ -97,7 +97,7 @@ describe('smallArrayDiff', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(smallArrayDiff(A, B, byTag),
-			[{status: 'common', ...indexes(0,0), value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
+			[{status: 'common', ...indexes(0,0), value: [{tag: 'x', side: 'B'}].map(wrapCmp(true, 'custom'))}]);
 	});
 
 	it('оба длинные — undefined (принятый результат)', () => {
@@ -179,7 +179,7 @@ describe('arrayDiff', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(arrayDiff(A, B, byTag),
-			[{status: 'common', newIndex:0, oldIndex:0, value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
+			[{status: 'common', newIndex:0, oldIndex:0, value: [{tag: 'x', side: 'B'}].map(wrapCmp(true, 'custom'))}]);
 	});
 
 
@@ -306,9 +306,9 @@ describe('arrayParallelDiff', () => {
 	it('полное несовпадение — один difference, по диагностике на позицию', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [7, 8, 9], strict),
 			[{status: 'difference', ...indexes(0,0), value: [
-				new SimpleDifference(1, 7),
-				new SimpleDifference(2, 8),
-				new SimpleDifference(3, 9)
+				new SimpleDifference(1, 7, 'strict'),
+				new SimpleDifference(2, 8, 'strict'),
+				new SimpleDifference(3, 9, 'strict')
 			].map(wrapCmp(false))}]);
 	});
 
@@ -316,7 +316,7 @@ describe('arrayParallelDiff', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [1, 9, 3], strict),
 			[
 			{status: 'common', ...indexes(0,0), value: [1].map(wrapCmp(true))},
-			{status: 'difference', ...indexes(1,1), value: [new SimpleDifference(2, 9)].map(wrapCmp(false))},
+			{status: 'difference', ...indexes(1,1), value: [new SimpleDifference(2, 9, 'strict')].map(wrapCmp(false))},
 			{status: 'common', ...indexes(2,2), value: [3].map(wrapCmp(true))}
 			]
 		);
@@ -340,8 +340,8 @@ describe('arrayParallelDiff', () => {
 	it('переход difference → added: блоки не склеиваются', () => {
 		assert.deepStrictEqual(arrayParallelDiff([1, 2, 3], [9, 9], strict),
 			[{status: 'difference', ...indexes(0,0), value: [
-				new SimpleDifference(1, 9),
-				new SimpleDifference(2, 9)
+				new SimpleDifference(1, 9, 'strict'),
+				new SimpleDifference(2, 9, 'strict')
 			].map(wrapCmp(false))}, {status: 'added', newIndex:2, value: [3]}]);
 	});
 
@@ -371,7 +371,7 @@ describe('arrayParallelDiff', () => {
 		const A = [{tag: 'x', side: 'A'}];
 		const B = [{tag: 'x', side: 'B'}];
 		assert.deepStrictEqual(arrayParallelDiff(A, B, byTag),
-			[{status: 'common', ...indexes(0,0), value: [{tag: 'x', side: 'B'}].map(wrapCmp(true))}]);
+			[{status: 'common', ...indexes(0,0), value: [{tag: 'x', side: 'B'}].map(wrapCmp(true, 'custom'))}]);
 	});
 });
 

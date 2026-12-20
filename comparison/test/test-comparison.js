@@ -36,7 +36,7 @@ const ok   = (result, msg) => assert.ok(  +result, msg || 'ожидался ус
 const bad  = (result, msg) => assert.ok( !+result, msg || 'ожидался провал сравнения');
 const stat = (blocks) => blocks.map((block) => block.status);
 
-const wrapCmp = (status)=>(a)=>(new CompareStatus(status, (a && a.isDifference) ? a : new NoDifference(a)));
+const wrapCmp = (status)=>(a)=>(new CompareStatus(status, (a && a.isDifference) ? a : new NoDifference(a, 'strict')));
 const unwrapCmp = (a)=>((a && a instanceof CompareStatus ) ? (a.difference instanceof NoDifference ? a.difference.value : a.difference): a);
 
 

@@ -38,12 +38,12 @@ describe('cmp-primitives.js', () => {
 		it('различие → {actual, expected}, статус false', () => {
 			const res = strict(1, 2);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, new SimpleDifference(1, 2));
+			assert.deepStrictEqual(res.difference, new SimpleDifference(1, 2, 'strict'));
 		});
 		it('нет коэрции типов: строка и число различны', () => {
 			const res = strict('1', 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, new SimpleDifference('1', 1));
+			assert.deepStrictEqual(res.difference, new SimpleDifference('1', 1, 'strict'));
 		});
 		it('0 и false различны', () => {
 			notOk(strict(0, false));
@@ -100,22 +100,22 @@ describe('cmp-primitives.js', () => {
 		it('вне допуска → {actual, expected, eps}', () => {
 			const res = near(0.3, 0.4);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, new SimpleDifference(0.3, 0.4, {eps: 1e-9}));
+			assert.deepStrictEqual(res.difference, new SimpleDifference(0.3, 0.4, 'approx', {eps: 1e-9}));
 		});
 		it('граница исключена: |a-b| === eps → не совпало', () => {
 			const res = approxNumber(1)(0, 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference, new SimpleDifference( 0, 1, {eps: 1}));
+			assert.deepStrictEqual(res.difference, new SimpleDifference( 0, 1, 'approx', {eps: 1}));
 		});
 		it('NaN не совпадает ни с чем конечным', () => {
 			const res = near(NaN, 1);
 			notOk(res);
-			assert.deepStrictEqual(res.difference,  new SimpleDifference(NaN, 1, {eps: 1e-9}));
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(NaN, 1, 'approx', {eps: 1e-9}));
 		});
 		it('eps = 0 отключает допуск полностью: даже равные дают mismatch', () => {
 			const res = approxNumber(0)(5, 5);
 			notOk(res);
-			assert.deepStrictEqual(res.difference,  new SimpleDifference(5, 5, {eps: 0}));
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(5, 5, 'approx', {eps: 0}));
 		});
 	});
 
@@ -126,9 +126,9 @@ describe('cmp-primitives.js', () => {
 			assert.strictEqual(res.difference.value, 2);
 		});
 		it('предикат false → {actual, expected}', () => {
-			const res = byFunction(() => false)(1, 2);
+			const res = byFunction(() => false, 'falsy')(1, 2);
 			notOk(res);
-			assert.deepStrictEqual(res.difference,  new SimpleDifference(1, 2));
+			assert.deepStrictEqual(res.difference,  new SimpleDifference(1, 2, 'falsy'));
 		});
 		it('предикат получает пару (a, b) в этом порядке', () => {
 			ok(byFunction((a, b) => a < b)(1, 2));
@@ -136,8 +136,9 @@ describe('cmp-primitives.js', () => {
 		});
 
 		it('argtype по умолчанию "any", кастомный передаётся', () => {
+		debugger;
 			assert.strictEqual(byFunction(() => true).argtype, 'any');
-			assert.strictEqual(byFunction(() => true, 'number').argtype, 'number');
+			assert.strictEqual(byFunction(() => true, '', 'number').argtype, 'number');
 		});
 	});
 });
