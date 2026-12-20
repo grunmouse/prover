@@ -5,6 +5,8 @@ const { textDiff } = require("../text-diff.js");
 
 const VALID_STATUSES = new Set(["common", "added", "deleted"]);
 
+const indexes = (newIndex, oldIndex)=>({oldIndex, newIndex});
+
 // Проверяет базовые правила любого валидного диффа
 function assertValidDiff(a, b, diff) {
 	let restoredA = "";
@@ -15,7 +17,7 @@ function assertValidDiff(a, b, diff) {
 
 		assert.ok(VALID_STATUSES.has(status), `Неизвестный статус: ${status}`);
 		assert.strictEqual(typeof value, "string");
-		assert.ok(value.length > 0, "Пустой блок в диффе");
+		assert.ok(status=== 'common' || value.length > 0, "Пустой блок в диффе");
 
 		if (i > 0) {
 			assert.notStrictEqual(diff[i - 1].status, status, "Два одинаковых статуса подряд");
@@ -36,71 +38,71 @@ function assertValidDiff(a, b, diff) {
 describe("textDiff", () => {
 	describe("крайние случаи", () => {
 		it("пустые строки", () => {
-			assert.deepStrictEqual(textDiff("", ""), []);
-			assert.deepStrictEqual(textDiff("", "abc"), [{ status: "deleted", value: "abc" }]);
-			assert.deepStrictEqual(textDiff("abc", ""), [{ status: "added", value: "abc" }]);
+			assert.deepStrictEqual(textDiff("", ""), [{status:'common', value: ""}]);
+			assert.deepStrictEqual(textDiff("", "abc"), [{ status: "deleted", oldIndex:0, value: "abc" }]);
+			assert.deepStrictEqual(textDiff("abc", ""), [{ status: "added", newIndex:0, value: "abc" }]);
 		});
 
 		it("одиночные символы", () => {
-			assert.deepStrictEqual(textDiff("x", "x"), [{ status: "common", value: "x" }]);
+			assert.deepStrictEqual(textDiff("x", "x"), [{ status: "common", ...indexes(0,0), value: "x" }]);
 			assert.deepStrictEqual(textDiff("x", "y"), [
-				{ status: "deleted", value: "y" },
-				{ status: "added", value: "x" }
+				{ status: "deleted", oldIndex:0, value: "y" },
+				{ status: "added", newIndex:0, value: "x" }
 			]);
 		});
 
 		it("эмодзи (суррогатные пары не рвутся)", () => {
 			assert.deepStrictEqual(textDiff("👍ab", "👍ac"), [
-				{ status: "common", value: "👍a" },
-				{ status: "deleted", value: "c" },
-				{ status: "added", value: "b" }
+				{ status: "common", ...indexes(0,0), value: "👍a" },
+				{ status: "deleted", oldIndex:2, value: "c" },
+				{ status: "added", newIndex:2, value: "b" }
 			]);
 		});
 	});
 
 	describe("базовые сценарии", () => {
 		it("равные и полностью разные строки", () => {
-			assert.deepStrictEqual(textDiff("abc", "abc"), [{ status: "common", value: "abc" }]);
+			assert.deepStrictEqual(textDiff("abc", "abc"), [{ status: "common", ...indexes(0,0), value: "abc" }]);
 			assert.deepStrictEqual(textDiff("abc", "xyz"), [
-				{ status: "deleted", value: "xyz" },
-				{ status: "added", value: "abc" }
+				{ status: "deleted", oldIndex:0, value: "xyz" },
+				{ status: "added", newIndex:0, value: "abc" }
 			]);
 		});
 
 		it("замена, вставка и удаление в середине", () => {
 			assert.deepStrictEqual(textDiff("abcd", "axcd"), [
-				{ status: "common", value: "a" },
-				{ status: "deleted", value: "x" },
-				{ status: "added", value: "b" },
-				{ status: "common", value: "cd" }
+				{ status: "common", ...indexes(0,0), value: "a" },
+				{ status: "deleted", oldIndex:1, value: "x" },
+				{ status: "added", newIndex:1, value: "b" },
+				{ status: "common", ...indexes(2,2), value: "cd" }
 			]);
 
 			assert.deepStrictEqual(textDiff("acd", "abcd"), [
-				{ status: "common", value: "a" },
-				{ status: "deleted", value: "b" },
-				{ status: "common", value: "cd" }
+				{ status: "common", ...indexes(0,0), value: "a" },
+				{ status: "deleted", oldIndex:1, value: "b" },
+				{ status: "common", ...indexes(1,2), value: "cd" }
 			]);
 
 			assert.deepStrictEqual(textDiff("abcd", "acd"), [
-				{ status: "common", value: "a" },
-				{ status: "added", value: "b" },
-				{ status: "common", value: "cd" }
+				{ status: "common", ...indexes(0,0), value: "a" },
+				{ status: "added", newIndex: 1, value: "b" },
+				{ status: "common", ...indexes(2,1), value: "cd" }
 			]);
 		});
 
 		it("несколько разрывов и выравнивание повторов", () => {
 			assert.deepStrictEqual(textDiff("xabx", "yaby"), [
-				{ status: "deleted", value: "y" },
-				{ status: "added", value: "x" },
-				{ status: "common", value: "ab" },
-				{ status: "deleted", value: "y" },
-				{ status: "added", value: "x" }
+				{ status: "deleted", oldIndex:0, value: "y" },
+				{ status: "added", newIndex:0, value: "x" },
+				{ status: "common", ...indexes(1,1), value: "ab" },
+				{ status: "deleted", oldIndex:3, value: "y" },
+				{ status: "added", newIndex:3, value: "x" }
 			]);
 
 			assert.deepStrictEqual(textDiff("aaaab", "aabaa"), [
-				{ status: "added", value: "aa" },
-				{ status: "common", value: "aab" },
-				{ status: "deleted", value: "aa" }
+				{ status: "added", newIndex:0, value: "aa" },
+				{ status: "common", ...indexes(2,0), value: "aab" },
+				{ status: "deleted", oldIndex:3, value: "aa" }
 			]);
 		});
 	});

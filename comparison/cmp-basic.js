@@ -8,8 +8,6 @@ const {
 
 const {setDiff} = require('./set-diff.js');
 
-const {strict} = require('./cmp-primitives.js');
-
 const {
 	CombineDifference, 
 	ChunkedDifference,
@@ -17,7 +15,8 @@ const {
 	SetDifference,
 	StructDifference,
 	TupleDifference,
-	SimpleDifference
+	SimpleDifference,
+	NoDifference
 } = require('./difference.js');
 
 const {
@@ -28,10 +27,46 @@ const {
 } = require('./utils.js');
 
 
-function text(a, b){
-	if(a === b){
-		return strict(a, b);
+/**
+ * Служебная функция для использования внутри сложных компараторов
+ * Отсекает тривиальные случаи
+ */
+function trivialCompare(a, b, type){
+	if(a === b || Number.isNaN(a) && Number.isNaN(b)){ //Строгое или ссылочное равенство
+		return new CompareStatus(true, new NoDifference(b, type));
 	}
+	if(typeof a !== typeof b){
+		return new CompareStatus(false, new SimpleDifference(a, b));
+	}
+
+	if(typeof a === 'function'){
+		return new CompareStatus(false, new SimpleDifference(a, b, {reason:'function'}));
+	}
+	if(typeof a === 'object'){
+		if(a === null || b === null){
+			return a===b ? new CompareStatus(true, new NoDifference(b, type)) : new CompareStatus(false, new SimpleDifference(a, b));
+		}
+		
+		if (a instanceof Date && b instanceof Date) {
+			if (a.getTime() !== b.getTime()) {
+				return new CompareStatus(false, new SimpleDifference(a, b, { reason: 'date_mismatch' }));
+			}
+			return new CompareStatus(true, new NoDifference(a, type)); // Даты равны
+		}
+
+		if (a instanceof RegExp && b instanceof RegExp) {
+			if (a.source !== b.source || a.flags !== b.flags) {
+				return new CompareStatus(false, new SimpleDifference(a, b, { reason: 'regexp_mismatch' }));
+			}
+			return new CompareStatus(true, new NoDifference(a, type)); // Регулярки равны
+		}
+	}
+}
+
+function text(a, b){
+	let fast = trivialCompare(a, b, 'string');
+	if(fast) return fast;
+
 	let diff = textDiff(a, b);
 	let status = arrayStatus(diff);
 	
@@ -41,9 +76,9 @@ text.argtype = "string";
 
 
 function stringParallel(a, b){
-	if(a === b){
-		return strict(a, b);
-	}
+	let fast = trivialCompare(a, b, 'string');
+	if(fast) return fast;
+
 	let diff = stringParallelDiff(a, b);
 	let status = arrayStatus(diff);
 	
@@ -53,7 +88,7 @@ function stringParallel(a, b){
 stringParallel.argtype = "string";
 
 function cmpStruct(struct){
-	const fields = Reflect.ownKeys(struct).map((key)=>([key, struct[key]));
+	const fields = Reflect.ownKeys(struct).map((key)=>([key, struct[key]]));
 	let fun = function(a, b){
 		const entries = fields.map(([key, compare]) => [key, compare(a[key], b[key])]);
 		const status = structStatus(entries);
@@ -82,7 +117,7 @@ function cmpArray(itemCompare, diffMethod){
 		}
 		let status = arrayStatus(diff);
 		
-		return new CompareStatus(status, new ChunkedDifference(diff));
+		return new CompareStatus(status, new ChunkedDifference(diff, 'array'));
 	}
 	fun.argtype = "array";
 	return fun;

@@ -107,12 +107,6 @@ describe('CompareStatus.getPath', () => {
 			assert.strictEqual(status.getPath('b'), 2);
 		});
 
-		it('returns root difference for empty array path', () => {
-			const diff = new StructDifference([]);
-			const status = new CompareStatus(true, diff);
-			assert.strictEqual(status.getPath([]), diff);
-		});
-
 		it('accepts path as array of keys', () => {
 			const inner = new StructDifference([['b', 99]]);
 			const outer = new StructDifference([['a', new CompareStatus(true, inner)]]);

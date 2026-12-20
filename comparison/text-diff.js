@@ -1,6 +1,7 @@
 const {
 	findSubstrings,
-    filterSubstrings
+    filterSubstrings,
+	buildDiff
 } = require('./common-array-diff.js');
 
 
@@ -10,28 +11,30 @@ function textDiff(a, b){
 	b = [...b];
 
     const m = a.length, n = b.length;
+	
+	if(m===0){
+		if(n===0){
+			return [{status:'common', value: ""}];
+		}
+		else{
+			return [{status:'deleted', oldIndex:0, value: b.join('')}];
+		}
+	}
+	else if(n===0){
+		return [{status:'added', newIndex:0, value: a.join('')}];
+	}
+	
     const substrings = findSubstrings(m, n, (i, j) => (a[i] === b[j]));
 	
 	const fixed = filterSubstrings(substrings, m, n);
 	
-	let diff = [];
-	
-	for(let i=0; i<fixed.length; ++i){
-		let prev = fixed[i-1];
-		let next = fixed[i];
-		if(next.j-prev.l>1){
-			let removing = b.slice(prev.l+1, next.j).join('');
-			diff.push({status:'deleted', value:removing});
+	let diff = buildDiff(a, b, fixed, 
+		{
+			formatDeleted:a=>a.join(''), 
+			formatAdded:a=>a.join(''), 
+			getCommon:({i, k}, a, b)=>(a.slice(i, k + 1).join(''))
 		}
-		if(next.i-prev.k>1){
-			let adding = a.slice(prev.k+1, next.i).join('');
-			diff.push({status:'added', value:adding});
-		}
-		if(next.length>0){
-			let matching = a.slice(next.i, next.k + 1).join('');
-			diff.push({status:'common', value:matching});
-		}
-	}
+	);
 	
 	return diff;
 }
@@ -50,10 +53,10 @@ function stringParallelDiff(a, b){
 		let cmp = a[i] === b[i];
 		if(!current || (current.status==='common') !== (cmp)){
 			if(cmp){
-				current = {status: 'common', value : []};
+				current = {status: 'common', value : [], oldIndex:i, newIndex:i};
 			}
 			else{
-				current = {status: 'difference', actual:[], expected:[]};
+				current = {status: 'difference', oldIndex:i, newIndex:i, actual:[], expected:[]};
 			}
 			
 			result.push(current);
@@ -68,10 +71,10 @@ function stringParallelDiff(a, b){
 	}
 	
 	if(a.length > len){
-		result.push({status:'added', value: a.slice(len)});
+		result.push({status:'added', newIndex:len, value: a.slice(len)});
 	}
 	else if(b.length > len){
-		result.push({status:'deleted', value: b.slice(len)});
+		result.push({status:'deleted', oldIndex:len, value: b.slice(len)});
 	}	
 	
 	result.forEach((item)=>{

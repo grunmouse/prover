@@ -50,6 +50,10 @@ class CompareStatus{
 			throw new RangeError('Incorrect path ' + JSON.stringify(path));
 		}
 	}
+	
+	toViewModel(){
+		return this.difference.toViewModel();
+	}
 }
 
 

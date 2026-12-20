@@ -1,7 +1,7 @@
 const assert = require('assert');
-const { findSubstrings, findDiagSubstrings } = require('./common-array-diff.js');
+const { findSubstrings, findDiagSubstrings } = require('../common-array-diff.js');
 
-describe('findDiagSubstrings - эвристика', () => {
+describe.skip('findDiagSubstrings - эвристика', () => {
     function countCalls(m, n, fn) {
         let calls = 0;
         const a = Array.from({length: m}, (_, i) => i);

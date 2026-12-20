@@ -169,10 +169,39 @@ function filterSubstrings(substrings, m, n) {
     return fixed;
 }
 
+/* ===== Общая подсистема 3: преобразование служебных данных в чанки ===== */
+function buildDiff(a, b, fixed, formatters) {
+    const diff = [];
+
+    for (let i = 0; i < fixed.length; ++i) {
+        let prev = fixed[i - 1];
+        let next = fixed[i];
+
+        if (next.j - prev.l > 1) {
+			let oldIndex = prev.l + 1;
+            let removing = b.slice(oldIndex, next.j);
+            diff.push({ status: 'deleted', oldIndex, value: formatters.formatDeleted(removing) });
+        }
+        if (next.i - prev.k > 1) {
+			let newIndex = prev.k + 1;
+            let adding = a.slice(newIndex, next.i);
+            diff.push({ status: 'added', newIndex, value: formatters.formatAdded(adding) });
+        }
+        if (next.length > 0) {
+			let oldIndex = next.j, newIndex = next.i;
+            let matching = formatters.getCommon(next, a, b);
+            diff.push({ status: 'common', newIndex, oldIndex, value: matching });
+        }
+    }
+
+    return diff;
+}
+
 module.exports = {
 
     // новые экспорты для переиспользования в text-diff.js
     findSubstrings:findDiagSubstrings,
 	findDiagSubstrings,
-    filterSubstrings
+    filterSubstrings,
+	buildDiff
 };

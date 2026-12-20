@@ -1,3 +1,16 @@
+function inferType(value) {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    
+    const primitiveType = typeof value;
+    if (primitiveType !== 'object' && primitiveType !== 'function') {
+        return primitiveType; // 'number', 'string', 'boolean', 'bigint', 'symbol'
+    }
+    
+    // Для объектов и функций берем имя конструктора
+    return value.constructor ? value.constructor.name : 'Object';
+}
+
 
 class CombineDifference extends Map{
 
@@ -44,20 +57,25 @@ class SetDifference extends BaseSetDifference{
 }
 
 class DictDifference extends BaseSetDifference{
-	constructor(parts){
-		super(parts, 'object');
-	}
+
 }
 
 class SimpleDifference{
 	constructor(actual, expected, meta){
 		this.actual = actual;
 		this.expected = expected;
-		Object.assign(this, meta);
+		this.meta = meta;
 	}
 	
 	get(key){
-		return this[key];
+		return this[key] || this.meta[key];
+	}
+	
+	toViewModel(){
+		return {
+			title: {type:this.type, value:this.value},
+			isLeaf: true
+		};
 	}
 }
 
@@ -79,11 +97,37 @@ class StructDifference extends BaseStructDifference{
 	constructor(entries){
 		super(Object.fromEntries(entries), 'object');
 	}
+	
+	toViewModel(){
+		return {
+			title: {type:this.type},
+			idNode: true,
+			children: function*(){
+				let keys = Reflect.ownKeys(this.struct);
+				for(let key of keys){
+					yield {key:key, itemType:'named', item: this.struct[key].toVievModel()}
+				}
+			}
+		}
+	}
 }
 
 class TupleDifference extends BaseStructDifference{
 	constructor(fields){
 		super(fields, 'array');
+	}
+	
+	toViewModel(){
+		return {
+			type:'array',
+			title: {type:this.type},
+			idNode: true,
+			children: function*(){
+				for(let i=0; i<this.structs.length; ++i){
+					yield {index:i, itemType:'indexed', item: this.struct[i].toVievModel()}
+				}
+			}
+		}
 	}
 }
 
@@ -98,6 +142,15 @@ class NoDifference{
 	get(key){
 		return this[key];
 	}
+	
+	toViewModel(){
+		return {
+			title: {type:this.type, value:this.value},
+			title$: ''+this.value,
+			isLeaf: true
+		};
+	}
+	
 }
 NoDifference.prototype.isDifference = true;
 

@@ -47,14 +47,16 @@ function differenceDictByKeys(a, b, aKeys, bKeys, itemCompare, getValue, type) {
 function propsByKeys(a, b, aKeys, bKeys, itemCompare) {
     return differenceDictByKeys(
         a, b, aKeys, bKeys, itemCompare, 
-        (obj, key) => obj[key]
+        (obj, key) => obj[key],
+		'object'
     );
 }
 
 function mapItemsByKeys(a, b, aKeys, bKeys, itemCompare) {
     return differenceDictByKeys(
         a, b, aKeys, bKeys, itemCompare, 
-        (map, key) => map.get(key)
+        (map, key) => map.get(key),
+		'Map'
     );
 }
 
