@@ -2,7 +2,8 @@
 const CompareStatus = require('./compare-status.js');
 const {CombineDifference} = require('./difference.js');
 
-const {strict} = require('./cmp-primitives.js');
+//const {strict} = require('./cmp-primitives.js');
+const {trivialCompare} = require('./cmp-basic.js');
 
 const {propsByKeys, structStatus} = require('./utils.js');
 
@@ -38,13 +39,13 @@ function extendableComparator(baseKey, baseComparator, methods) {
 }
 
 function createComparator(entries, state, availableMethods) {
+	const baseComparator = entries[0][1];
     const fun = function(a, b) {
-		let pre = strict(a, b);
-		if(+pre){
-			return pre;
-		}
+		let fast = trivialCompare(a, b, 'reference');
+		if(fast) return fast;
+		
         if (entries.length <= 1) {
-            return entries[0][1](a, b);
+            return baseComparator(a, b);
         }
 		const difference = entries.map(([key, comparator]) => [key, comparator(a, b)]);
 		const cmpStatus = structStatus(difference);

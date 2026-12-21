@@ -157,8 +157,8 @@ function cmpSet(a, b){
 cmpSet.argtype = "Set";
 
 
-function cmpConstructor(a, b){
-	if (a == null || b == null) return strict(a, b);
+function cmpConstructor(a, b, type){
+	if (a == null || b == null) return trivialCompare(a, b, type);
 	
 	const sameConstructor = a.constructor === b.constructor;
 	return new CompareStatus(
@@ -180,5 +180,6 @@ module.exports = {
 	cmpTuple,
 	cmpMap,
 	cmpSet,
-	cmpConstructor
+	cmpConstructor,
+	trivialCompare
 };

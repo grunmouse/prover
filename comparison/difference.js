@@ -1,3 +1,10 @@
+function valueModel(value){
+	return {
+			title: {type:'value', value:value},
+			isLeaf: true
+		};
+}
+
 
 class CombineDifference extends Map{
 
@@ -69,7 +76,7 @@ class ChunkedDifference extends Array{
 				children: function*(){
 					for(let chunk of chunks){
 						let {status, oldIndex, newIndex, value} = chunk;
-						yield {status, itemType:"substring", oldIndex, newIndex, item:{type:'value', value}};
+						yield {status, itemType:"substring", oldIndex, newIndex, item:valueModel(value)};
 					}
 				}
 			}
@@ -81,8 +88,20 @@ class ChunkedDifference extends Array{
 				children: function*(){
 					for(let chunk of chunks){
 						let {status, oldIndex, newIndex, value} = chunk;
-						for(let i=0; i<value.length; ++i){
-							yield {status, itemType:'indexed', oldIndex, newIndex, item:item.toViewModel()};
+						if(status === 'deleted'){
+							for(let i=0; i<value.length; ++i){
+								yield {status, itemType:'indexed', oldIndex:oldIndex+i, item:valueModel(value[i])};
+							}
+						}
+						else if(status === 'added'){
+							for(let i=0; i<value.length; ++i){
+								yield {status, itemType:'indexed', newIndex:newIndex+i, item:valueModel(value[i])};
+							}
+						}
+						else{
+							for(let i=0; i<value.length; ++i){
+								yield {status, itemType:'indexed', oldIndex:oldIndex+i, newIndex:newIndex+i, item:value[i].toViewModel()};
+							}
 						}
 					}
 				}
@@ -120,13 +139,13 @@ class SetDifference extends BaseSetDifference{
 			idNode: true,
 			children: function*(){
 				for(let item of common){
-					yield {status:'common', itemType:'value', item:{type:'value', isLeaf:true, value:item}};
+					yield {status:'common', itemType:'value', item:valueModel(item)};
 				}
 				for(let item of deleted){
-					yield {status:'deleted', itemType:'value', item:{type:'value', isLeaf:true, value:item}};
+					yield {status:'deleted', itemType:'value', item:valueModel(item)};
 				}
 				for(let item of added){
-					yield {status:'added', itemType:'value', item:{type:'value', isLeaf:true, value:item}};
+					yield {status:'added', itemType:'value', item:valueModel(item)};
 				}
 			}
 		}
@@ -137,18 +156,19 @@ class SetDifference extends BaseSetDifference{
 class DictDifference extends BaseSetDifference{
 	toViewModel(){
 		const itemType = this.type === 'Map' ? 'item' : 'named';
+		const {common, deleted, added} = this;
 		return {
 			title: {type:this.type},
 			idNode: true,
 			children: function*(){
-				for(let [key, item] of this.common){
+				for(let [key, item] of common){
 					yield {key, status:'common', itemType, item:item.toViewModel()};
 				}
-				for(let [key, item] of this.deleted){
-					yield {key, status:'deleted', itemType, item:{type:'value', value:item}};
+				for(let [key, item] of deleted){
+					yield {key, status:'deleted', itemType, item:valueModel(item)};
 				}
-				for(let [key, item] of this.added){
-					yield {key, status:'added', itemType, item:{type:'value', value:item}};
+				for(let [key, item] of added){
+					yield {key, status:'added', itemType, item:valueModel(item)};
 				}
 			}
 		}
@@ -181,7 +201,7 @@ class StructDifference extends BaseStructDifference{
 			children: function*(){
 				let keys = Reflect.ownKeys(struct);
 				for(let key of keys){
-					yield {key:key, itemType:'named', item: struct[key].toVievModel()}
+					yield {status: 'fixed', key:key, itemType:'named', item: struct[key].toViewModel()}
 				}
 			}
 		}
@@ -200,18 +220,16 @@ class TupleDifference extends BaseStructDifference{
 			title: {type:this.type},
 			idNode: true,
 			children: function*(){
-				for(let i=0; i<structs.length; ++i){
-					yield {index:i, itemType:'indexed', item: struct[i].toVievModel()}
+				for(let i=0; i<struct.length; ++i){
+					yield {status: 'fixed', index:i, itemType:'indexed', item: struct[i].toViewModel()}
 				}
 			}
 		}
 	}
 }
 
-class SimpleDifference{
-	constructor(actual, expected, type, meta){
-		this.actual = actual;
-		this.expected = expected;
+class BasePrimitiveDifference {
+	constructor(type, meta){
 		if(typeof type === 'object'){
 			meta = type;
 			type = undefined;
@@ -219,16 +237,26 @@ class SimpleDifference{
 		if(type != null){
 			this.type = type;
 		}
-		this.meta = meta;
+		this.meta = meta || {};
 	}
-	
+
 	get(key){
 		return this[key] || this.meta[key];
 	}
+
+}
+
+class SimpleDifference extends BasePrimitiveDifference{
+	constructor(actual, expected, type, meta){
+		super(type, meta);
+		this.actual = actual;
+		this.expected = expected;
+	}
 	
 	toViewModel(){
+		let {actual, expected, type, meta} = this;
 		return {
-			title: {type:this.type, value:this.value},
+			title: {type:this.type, actual, expected},
 			isLeaf: true
 		};
 	}
@@ -236,22 +264,15 @@ class SimpleDifference{
 SimpleDifference.prototype.isDifference = true;
 
 
-class NoDifference{
-	constructor(value, type){
+class NoDifference extends BasePrimitiveDifference{
+	constructor(value, type, meta){
+		super(type, meta);
 		this.value = value;
-		if(type != null){
-			this.type = type;
-		}
-	}
-	
-	get(key){
-		return this[key];
 	}
 	
 	toViewModel(){
 		return {
 			title: {type:this.type, value:this.value},
-			title$: ''+this.value,
 			isLeaf: true
 		};
 	}
