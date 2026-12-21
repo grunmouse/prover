@@ -1,7 +1,13 @@
-const { struct, array, strict, approxNumber } = require('../comparison.js');
-const { print } = require('./console-renderer.js');
+const { struct, array, strict, approxNumber } = require('../../comparison.js');
+const { print } = require('../console-renderer.js');
 
-const {cases} = require('./render-examples.js');
+const cases = [
+	//require('./render-examples.js'),
+	//require('./render-examples-2.js'),
+	//require('./render-cycles.js'),
+	//require('./samples-3.js'),
+	require('./min-sample.js')
+].map(a=>(a.cases)).flat();
 
 const cmp = struct({
     name: strict,

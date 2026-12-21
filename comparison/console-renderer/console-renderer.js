@@ -6,7 +6,8 @@ const { formatValue } = require('./format-value.js');
 
 const titleFormatters = {
     strict:          (t) => formatLeaf(t),
-    approxNumber:    (t) => '≈ ' + formatValue(t.value),
+    value:           (t) => formatValue(t.value),
+    approx:          (t) => '≈ ' + formatValue(t.value),
     ignored:         (t) => style.dim('⊘ ') + formatValue(t.value),
     type_mismatch:   (t) => style.mismatch('type mismatch'),
     function:        (t) => style.mismatch('function reference mismatch'),
@@ -88,6 +89,17 @@ function applyStatus(text, status) {
     }
 }
 
+// Возвращает только цветной маркер
+function getStatusMarker(status) {
+    switch (status) {
+        case 'added':   return style.added('+ ');
+        case 'deleted': return style.deleted('− ');
+        case 'fixed':   return style.fixed('• ');
+        case 'common':  return style.common('  ');
+        default:        return '  ';
+    }
+}
+
 // ===== Основной рендерер =====
 
 function render(node, indent = '') {
@@ -115,8 +127,9 @@ function render(node, indent = '') {
             const childLines = render(child.item, '');
             
             // Первую строку ребёнка объединяем с префиксом и статусом
-            const firstLine = prefix + childLines[0];
-            lines.push(indent + applyStatus(firstLine, child.status));
+			const marker = getStatusMarker(child.status);
+			const coloredContent = childLines[0];
+			lines.push(indent + marker + prefix + coloredContent);
             
             // Остальные строки — просто с отступом
             for (let i = 1; i < childLines.length; i++) {

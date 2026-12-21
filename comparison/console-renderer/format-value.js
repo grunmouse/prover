@@ -18,7 +18,11 @@ function formatValue(value, depth = 0, seen = new WeakSet()) {
     seen.add(value);
 
     try {
-        if (value instanceof Date)      return style.special(`Date(${value.toISOString()})`);
+        if (value instanceof Date) {
+			return Number.isNaN(value.getTime()) 
+				? style.special('Date(Invalid)')
+				: style.special(`Date(${value.toISOString()})`);
+		}
         if (value instanceof RegExp)    return style.special(value.toString());
         if (value instanceof Set)       return formatIterable('Set', value, depth, seen);
         if (value instanceof Map)       return formatMap(value, depth, seen);

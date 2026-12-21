@@ -32,7 +32,7 @@ const {
 	map,
 
 	set
-} = require('../comparison.js');
+} = require('../../comparison.js');
 
 const byTag = byFunction((a, b) => (a.tag === b.tag));
 const numSorter = (x, y) => (x - y);
