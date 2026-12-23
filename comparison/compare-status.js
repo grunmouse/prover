@@ -71,14 +71,18 @@ function ensureComparator(fn) {
 	if (trusted.has(fn)) {
 		return fn;
 	}
-
-	return markTrusted(function (a, b) {
+	
+	const fun = function (a, b) {
 		const res = fn(a, b);
 		if (!(res instanceof CompareStatus)) {
 			throw new TypeError('Comparator must return CompareStatus');
 		}
 		return res;
-	});
+	};
+	
+	fun.argtype = fn.argtype;
+
+	return markTrusted(fun);
 }
 
 CompareStatus.markTrusted = markTrusted;

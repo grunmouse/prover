@@ -72,8 +72,9 @@ function text(a, b){
 	
 	return new CompareStatus(status, new ChunkedDifference(diff, 'string'));
 }
+CompareStatus.markTrusted(text);
 text.argtype = "string";
-
+text.returnsChunks = true;
 
 function stringParallel(a, b){
 	let fast = trivialCompare(a, b, 'string');
@@ -85,7 +86,9 @@ function stringParallel(a, b){
 	return new CompareStatus(status, new ChunkedDifference(diff, 'string'));
 	
 }
+CompareStatus.markTrusted(stringParallel);
 stringParallel.argtype = "string";
+stringParallel.returnsChunks = true;
 
 function cmpStruct(struct){
 	const fields = Reflect.ownKeys(struct).map((key)=>([key, struct[key]]));
@@ -120,6 +123,7 @@ function cmpArray(itemCompare, diffMethod){
 		return new CompareStatus(status, new ChunkedDifference(diff, 'array'));
 	}
 	fun.argtype = "array";
+	fun.returnsChunks = true;
 	return fun;
 }
 
@@ -157,17 +161,18 @@ function cmpSet(a, b){
 cmpSet.argtype = "Set";
 
 
-function cmpConstructor(a, b, type){
-	if (a == null || b == null) return trivialCompare(a, b, type);
-	
-	const sameConstructor = a.constructor === b.constructor;
-	return new CompareStatus(
-		sameConstructor,
-		new SimpleDifference(
-			a.constructor.name || 'Anonymous',
-			b.constructor.name || 'Anonymous'
-		)
-	);
+function cmpConstructor(a, b){
+	const getCtor = (a)=>(a == null ? null : a.constructor);
+	const ctorName = (ctor)=>(ctor == null ? 'null' : (ctor.name || 'Anonymous'));
+
+	const ctorA = getCtor(a), ctorB = getCtor(b);
+	const sameConstructor = ctorA === ctorB;
+	let diff = sameConstructor ? 
+		new NoDifference(ctorName(ctorB), 'constructor') 
+		: 
+		new SimpleDifference(ctorName(ctorA), ctorName(ctorB), 'constructor');
+
+	return new CompareStatus(sameConstructor, diff);
 }
 cmpConstructor.argtype = 'object';
 

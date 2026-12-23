@@ -124,6 +124,9 @@ function tuple(fields){
 		[
 			['tail', (state, tailCompare)=>{
 				tailCompare = CompareStatus.ensureComparator(tailCompare);
+				if(tailCompare.argtype !== 'array'){
+					throw new Error('В метод tail передан неподходящий компаратор! Это должен быть компаратор массива.');
+				}
 				
 				state.entries.push(['tail', tail(fields.length, tailCompare)]);
 				

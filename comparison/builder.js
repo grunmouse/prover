@@ -34,26 +34,29 @@ function extendableComparator(baseKey, baseComparator, methods) {
     );
 	
 	fun.argtype = baseComparator.argtype;
-	
+	CompareStatus.markTrusted(fun);
+
 	return fun;
 }
 
 function createComparator(entries, state, availableMethods) {
-	const baseComparator = entries[0][1];
+	const mainComparator = entries[0][1];
     const fun = function(a, b) {
 		let fast = trivialCompare(a, b, 'reference');
 		if(fast) return fast;
 		
         if (entries.length <= 1) {
-            return baseComparator(a, b);
+            return mainComparator(a, b);
         }
 		const difference = entries.map(([key, comparator]) => [key, comparator(a, b)]);
 		const cmpStatus = structStatus(difference);
-		return new CompareStatus(cmpStatus, new CombineDifference(difference));
+		return new CompareStatus(cmpStatus, new CombineDifference(difference, difference[0][1].difference.type));
     };
     
-    fun.entries = entries; // read-only
-    Object.assign(fun, state); // для обратной совместимости (например, fun._struct)
+	CompareStatus.markTrusted(fun);
+    //fun.entries = entries; // read-only
+	fun.argtype = mainComparator.argtype;
+    //Object.assign(fun, state); // для обратной совместимости (например, fun._struct)
     
     for (const [name, effect] of availableMethods) {
         fun[name] = function(...args) {

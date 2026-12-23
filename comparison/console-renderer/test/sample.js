@@ -10,15 +10,6 @@ const cases = [
 	require('./min-sample.js')
 ].map(a=>(a.cases)).flat();
 
-const cmp = struct({
-    name: strict,
-    age: strict,
-    scores: array(approxNumber(0.1)),
-});
-
-const a = { name: 'Alice', age: 30, scores: [1.0, 2.0, 3.0] };
-const b = { name: 'Bob',   age: 30, scores: [1.05, 4.0, 3.0] };
-cases.push({a, b, cmp, group:'me', id:'alice+bob'});
 
 function showCase(item, i){
 	let {a, b, cmp} = item;
@@ -31,4 +22,4 @@ function showCase(item, i){
 
 cases.forEach(showCase);
 
-//showCase(cases[73]);
+//showCase(cases[5]);

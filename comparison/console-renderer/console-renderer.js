@@ -4,8 +4,12 @@ const { formatValue } = require('./format-value.js');
 
 // ===== Форматтеры заголовков =====
 
+const objectTypeMapping = {
+}
+
 const titleFormatters = {
     strict:          (t) => formatLeaf(t),
+    constructor:     (t) => formatLeaf(t, t.actual !== undefined ? style.mismatch : style.type),
     value:           (t) => formatValue(t.value),
     approx:          (t) => '≈ ' + formatValue(t.value),
     ignored:         (t) => style.dim('⊘ ') + formatValue(t.value),
@@ -25,12 +29,12 @@ const titleFormatters = {
     Map:    () => style.type('Map'),
 };
 
-function formatLeaf(title) {
-    if (title.value !== undefined) return formatValue(title.value);
+function formatLeaf(title, type) {
+    if (title.value !== undefined) return formatValue(title.value, type);
     if (title.actual !== undefined && title.expected !== undefined) {
-        return formatValue(title.actual) + 
+        return formatValue(title.actual, type) + 
                style.dim(' → ') + 
-               formatValue(title.expected);
+               formatValue(title.expected, type);
     }
     return style.dim('?');
 }
@@ -79,16 +83,6 @@ function formatIndex(child) {
 
 // ===== Применение статуса =====
 
-function applyStatus(text, status) {
-    switch (status) {
-        case 'added':   return style.added('+ ' + text);
-        case 'deleted': return style.deleted('− ' + text);
-        case 'fixed':   return style.fixed('• ' + text);
-        case 'common':  return style.common('  ' + text);
-        default:        return '  ' + text;
-    }
-}
-
 // Возвращает только цветной маркер
 function getStatusMarker(status) {
     switch (status) {
@@ -119,7 +113,7 @@ function render(node, indent = '') {
         return lines;
     }
 
-    if (node.idNode) {
+    if (node.isNode) {
         lines.push(indent + header);
         const childIndent = indent + '  ';
         for (const child of node.children()) {

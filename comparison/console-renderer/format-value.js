@@ -1,10 +1,20 @@
 // format-value.js
 const { style } = require('./ansi.js');
 
-function formatValue(value, depth = 0, seen = new WeakSet()) {
+function formatValue(value, type, depth, seen) {
+	if(!type || !type.call){
+		seen = depth;
+		depth = type;
+		type = undefined;
+	}
+	depth = depth || 0;
+	seen = seen ||new WeakSet()
+	
     if (value === null) return style.null('null');
     if (value === undefined) return style.null('undefined');
-
+	
+	if(type) return type(value);
+	
     const t = typeof value;
     if (t === 'string')  return style.string(JSON.stringify(value));
     if (t === 'number')  return formatNumber(value);

@@ -7,7 +7,7 @@ function valueModel(value){
 
 function differenceModel(actual, expected){
 	return {
-			title: {type:'value', actual, expected},
+			title: {type:'strict', actual, expected},
 			isLeaf: true
 		};
 }
@@ -24,13 +24,12 @@ class CombineDifference extends Map{
 		let title = {type:this.type};
 		if(me.has('constructor')){
 			let ctor = me.get('constructor');
-			
-			title = {...ctor.toViewModel().title(), type:this.type};
+			title = {...ctor.toViewModel().title};
 		}
 		
 		return {
 			title: title,
-			idNode: true,
+			isNode: true,
 			children: function*(){
 				if(me.has('tuple')){
 					let tuple = me.get('tuple');
@@ -39,17 +38,20 @@ class CombineDifference extends Map{
 					
 					if(me.has('tail')){
 						let tail = me.get('tail');
-						for(let child of tail.toViewModel().children()){
-							if(!isNaN(child.newIndex)){
-								child.newIndex += tailOffset;
+						let tailVM = tail.toViewModel();
+						if(tailVM.isNode){
+							for(let child of tail.toViewModel().children()){
+								if(!isNaN(child.newIndex)){
+									child.newIndex += tailOffset;
+								}
+								if(!isNaN(child.oldIndex)){
+									child.oldIndex += tailOffset;
+								}
+								if(!isNaN(child.index)){
+									child.index += tailOffset;
+								}
+								yield child;
 							}
-							if(!isNaN(child.oldIndex)){
-								child.oldIndex += tailOffset;
-							}
-							if(!isNaN(child.index)){
-								child.index += tailOffset;
-							}
-							yield child;
 						}
 					}				
 				}
@@ -90,7 +92,7 @@ class ChunkedDifference extends Array{
 		if(this.type === 'string'){
 			return {
 				title: {type:this.type},
-				idNode: true,
+				isNode: true,
 				children: function*(){
 					for(let chunk of chunks){
 						let {status, oldIndex, newIndex} = chunk;
@@ -109,7 +111,7 @@ class ChunkedDifference extends Array{
 		if(this.type === 'array'){
 			return {
 				title: {type:this.type},
-				idNode: true,
+				isNode: true,
 				children: function*(){
 					for(let chunk of chunks){
 						let {status, oldIndex, newIndex, value} = chunk;
@@ -161,7 +163,7 @@ class SetDifference extends BaseSetDifference{
 		const {common, deleted, added} = this;
 		return {
 			title: {type:this.type},
-			idNode: true,
+			isNode: true,
 			children: function*(){
 				for(let item of common){
 					yield {status:'common', itemType:'value', item:valueModel(item)};
@@ -184,7 +186,7 @@ class DictDifference extends BaseSetDifference{
 		const {common, deleted, added} = this;
 		return {
 			title: {type:this.type},
-			idNode: true,
+			isNode: true,
 			children: function*(){
 				for(let [key, item] of common){
 					yield {key, status:'common', itemType, item:item.toViewModel()};
@@ -222,7 +224,7 @@ class StructDifference extends BaseStructDifference{
 		const struct = this.struct;
 		return {
 			title: {type:this.type},
-			idNode: true,
+			isNode: true,
 			children: function*(){
 				let keys = Reflect.ownKeys(struct);
 				for(let key of keys){
@@ -243,7 +245,7 @@ class TupleDifference extends BaseStructDifference{
 		return {
 			type:'array',
 			title: {type:this.type},
-			idNode: true,
+			isNode: true,
 			children: function*(){
 				for(let i=0; i<struct.length; ++i){
 					yield {status: 'fixed', index:i, itemType:'indexed', item: struct[i].toViewModel()}
