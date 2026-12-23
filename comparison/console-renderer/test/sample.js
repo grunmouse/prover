@@ -6,6 +6,7 @@ const cases = [
 	//require('./render-examples-2.js'),
 	//require('./render-cycles.js'),
 	//require('./samples-3.js'),
+	require('./render-bugs-examples.js'),
 	require('./min-sample.js')
 ].map(a=>(a.cases)).flat();
 

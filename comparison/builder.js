@@ -87,6 +87,7 @@ function createComparator(entries, state, availableMethods) {
 
 function isIndex(over, min=0, integer=true){
 	return (key)=>{
+		if(typeof key === "symbol") return false;
 		key = +key;
 		return !isNaN(key) && key<over && key>=min && (!integer || Number.isInteger(key));
 	};
@@ -94,6 +95,7 @@ function isIndex(over, min=0, integer=true){
 
 function notIsIndex(over, min=0, integer=true){
 	return (key)=>{
+		if(typeof key === "symbol") return true;
 		key = +key;
 		return isNaN(key) || key>=over || key<min || (integer && !Number.isInteger(key));
 	};

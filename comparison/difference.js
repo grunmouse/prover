@@ -5,13 +5,31 @@ function valueModel(value){
 		};
 }
 
+function differenceModel(actual, expected){
+	return {
+			title: {type:'value', actual, expected},
+			isLeaf: true
+		};
+}
 
 class CombineDifference extends Map{
 
+	constructor(iterable, type){
+		super(iterable);
+		this.type = type;
+	}
+
 	toViewModel(){
 		const me = this;
+		let title = {type:this.type};
+		if(me.has('constructor')){
+			let ctor = me.get('constructor');
+			
+			title = {...ctor.toViewModel().title(), type:this.type};
+		}
+		
 		return {
-			title: {type:this.type},
+			title: title,
 			idNode: true,
 			children: function*(){
 				if(me.has('tuple')){
@@ -75,8 +93,15 @@ class ChunkedDifference extends Array{
 				idNode: true,
 				children: function*(){
 					for(let chunk of chunks){
-						let {status, oldIndex, newIndex, value} = chunk;
-						yield {status, itemType:"substring", oldIndex, newIndex, item:valueModel(value)};
+						let {status, oldIndex, newIndex} = chunk;
+						if(status === 'difference'){
+							let {actual, expected} = chunk;
+							yield {status, itemType:"substring", oldIndex, newIndex, item:differenceModel(actual, expected)};
+						}
+						else{
+							let {value} = chunk;
+							yield {status, itemType:"substring", oldIndex, newIndex, item:valueModel(value)};
+						}
 					}
 				}
 			}
