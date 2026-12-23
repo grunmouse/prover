@@ -4,6 +4,6 @@ module.exports = {
 	check,
 	wrapFuncForProps,
 	arb: require('./arbitrary/index.js'),
-	cmp: require('./comparison/comparison.js'),
-	consoleRenderer: require('./comparison/console-renderer/console-renderer.js')
+	cmp: require('./comparison/index.js'),
+	consoleRenderer: require('./comparison/console-renderer/index.js')
 }
