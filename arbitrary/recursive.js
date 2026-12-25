@@ -5,6 +5,7 @@ const ArbitraryBase = require('./arbitrary-base.js');
 
 const {integer} = require('./privitive.js');
 const union = require('./union.js');
+const {sarray} = require('./array.js');
 
 function nodeArb(deep, tail, nodeFactory){
 	if(deep === 0){
@@ -25,7 +26,7 @@ function tileNodeArb(deep, tail, nodeFactory){
 		return nodeFactory(union([arb, tail]));
 	}
 }
-
+//TODO Какая-то хрень.
 const RecursiveArb = ArbitraryBase.extend(
 	{
 		newInstance(deep, tail, nodeFactory){
@@ -44,9 +45,9 @@ const RecursiveArb = ArbitraryBase.extend(
 					return tileNodeArb(max, tail, nodeFactory);
 				}
 				else if(min === max){
-					return new SizedArrayArb(max, type);
+					return sarray(max, type);
 				}
-				range = {min, max}; 
+				var range = {min, max}; 
 			}
 			return this._super(range, type);
 		}

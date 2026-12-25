@@ -18,7 +18,7 @@ const LetArbitrary = ArbitraryBase.extend(
 		},
 		
 		_generate(randomBigUintLim){
-			let vals = vars.generate(randomBigUintLim);
+			let vals = this.vars.generate(randomBigUintLim);
 			let arb = this.factory(...vals);
 			return arb.generate(randomBigUintLim);
 		}

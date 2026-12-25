@@ -19,7 +19,7 @@ const UnionArb = ArbitraryBase.extend(
 
 		_convert: function(value){
 			let arbs = this._fields, len = arbs.length;
-			for(let i=0; i<=len; ++i){
+			for(let i=0; i<len; ++i){
 				let arb = arbs[i];
 				if(value > arb.limit){
 					value -= arb.size;

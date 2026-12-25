@@ -23,7 +23,7 @@ const IntegerArb = ArbitraryBase.extend(
 		resize: function(fun){
 			let [min, max] = fun(this.min, this.max);
 			
-			return new IntegrArb(min, max);
+			return new IntegerArb(min, max);
 		}
 	}
 );

@@ -134,6 +134,7 @@ const ArrayArb = ArbitraryBase.extend(
 
 			if(type.size){
 				if(typeof this._limitedPart.size === 'undefined'){
+					//TODO debug
 					console.log(min, max);
 				}
 				let count = this._sizedPart.size * this._limitedPart.size;

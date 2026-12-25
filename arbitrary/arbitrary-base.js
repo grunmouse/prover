@@ -46,7 +46,7 @@ const ArbitraryBase = Class.extend(
 		_extend:function(name, klass, proto){
 
 			if(proto.limit){
-				let lim = BigInt(proto.limit);
+				let limit = BigInt(proto.limit);
 				proto.limit = limit;
 				proto.size = limit+1n;
 				proto.pregen = this.makePregen(limit);
